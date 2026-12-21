@@ -4,3 +4,5 @@ dist/
 release-private.pem
 .DS_Store
 Thumbs.db
+# local only: test builds and working notes
+/AI/
