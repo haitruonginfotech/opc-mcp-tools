@@ -1,342 +1,385 @@
 {{ header }}{{ column_left }}
 <div id="content">
-  <div class="page-header">
-    <div class="container-fluid">
-      <div class="pull-right">
-        <a href="{{ cancel }}" class="btn btn-default"><i class="fa fa-reply"></i> Back</a>
-      </div>
-      <h1>{{ title|e }}</h1>
-      <ul class="breadcrumb">
-        {% for breadcrumb in breadcrumbs %}
-        <li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text|e }}</a></li>
-        {% endfor %}
-      </ul>
-    </div>
-  </div>
+<style>
+.om{--ink:#111827;--text:#374151;--muted:#6b7280;--line:#e5e7eb;--line2:#d1d5db;--bg:#f9fafb;--acc:#0f766e;--acc2:#115e59;--soft:#e7f5f2;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--ring:0 0 0 3px rgba(15,118,110,.22);--shadow:0 1px 2px rgba(17,24,39,.05),0 6px 20px -12px rgba(17,24,39,.18);max-width:1180px;padding:22px 20px 8px;color:var(--text);font-size:13.5px;line-height:1.55}
+.om [hidden]{display:none}
+.om h1,.om h2,.om h3{color:var(--ink);margin:0}
+.om a{color:var(--acc)}
+.om p{margin:0}
+.om code{background:#f3f4f6;color:var(--ink);border-radius:5px;padding:1px 6px;font-size:12px;overflow-wrap:anywhere}
+.om pre{margin:0;padding:14px 16px;border:0;border-radius:10px;background:#0b1220;color:#e5e7eb;font-size:12px;line-height:1.6;white-space:pre-wrap;overflow:auto;max-height:420px;overflow-wrap:anywhere}
+.om label{margin:0;font-weight:600;color:var(--ink)}
+.om-hero,.om-card{background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);border-radius:16px}
+.om-hero{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:20px 22px}
+.om-brand{display:flex;align-items:center;gap:16px;min-width:0}
+.om-logo{flex:none;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;color:#fff;background:var(--acc)}
+.om-hero h1{font-size:21px;font-weight:600;line-height:1.25}
+.om-hero p{color:var(--muted)}
+.om-ver{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--acc);font-size:11.5px;font-weight:600;vertical-align:3px}
+.om-side{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.om-state{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-weight:600;color:var(--ink)}
+.om-state i{width:8px;height:8px;border-radius:50%;background:#9ca3af}
+.om-state.is-on i{background:var(--ok);box-shadow:0 0 0 3px rgba(22,163,74,.18)}
+.om-tabs{display:inline-flex;flex-wrap:wrap;gap:4px;margin:18px 0 16px;padding:4px;background:#fff;border:1px solid var(--line);border-radius:12px}
+.om .om-tabs a{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:9px;color:var(--muted);font-weight:600;text-decoration:none}
+.om .om-tabs a:hover{color:var(--ink)}
+.om .om-tabs a.is-active{background:var(--soft);color:var(--acc2)}
+.om-btn,.om a.om-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:6px 15px;border-radius:10px;border:1px solid var(--line2);background:#fff;color:var(--ink);font-weight:600;text-decoration:none;cursor:pointer}
+.om-btn:hover,.om a.om-btn:hover{background:var(--bg);border-color:#9ca3af;color:var(--ink)}
+.om-btn.is-primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.om-btn.is-primary:hover{background:var(--acc2);border-color:var(--acc2);color:#fff}
+.om-btn.is-danger{color:var(--bad)}
+.om-btn.is-danger:hover{color:var(--bad);border-color:#fca5a5;background:#fef2f2}
+.om-btn.is-sm{min-height:30px;padding:3px 10px;font-size:12.5px;border-radius:8px}
+.om a:focus-visible,.om-btn:focus-visible,.om summary:focus-visible{outline:0;box-shadow:var(--ring)}
+.om-card{margin-bottom:16px;overflow:hidden}
+.om-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;padding:17px 22px;border-bottom:1px solid var(--line)}
+.om-head h2{font-size:15.5px;font-weight:600}
+.om-head p{color:var(--muted);margin-top:2px}
+.om-body{padding:18px 22px}
+.om-foot{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 22px;background:var(--bg);border-top:1px solid var(--line)}
+.om-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:10px 32px;align-items:start;padding:17px 22px;border-top:1px solid var(--line)}
+.om-head+.om-row,.om-card>form>.om-row:first-child{border-top:0}
+.om-row.is-wide{grid-template-columns:minmax(0,1fr) minmax(0,400px)}
+.om-row h3{font-size:14px;font-weight:600;margin-bottom:3px}
+.om-row p{color:var(--muted);max-width:640px}
+.om .om-input{width:100%;min-height:38px;padding:6px 12px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink);box-shadow:none}
+.om .om-input:focus{outline:0;border-color:var(--acc);box-shadow:var(--ring)}
+.om-inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.om-inline .om-input{width:auto}
+.om .om-switch{position:relative;display:inline-block;width:44px;height:24px;cursor:pointer}
+.om .om-switch input{position:absolute;top:0;left:0;width:44px;height:24px;margin:0;opacity:0;cursor:pointer;z-index:1}
+.om-switch span{position:absolute;top:0;left:0;width:44px;height:24px;border-radius:99px;background:var(--line2);transition:background .2s}
+.om-switch span:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.om-switch input:checked+span{background:var(--acc)}
+.om-switch input:checked+span:after{transform:translateX(20px)}
+.om-switch input:focus-visible+span{box-shadow:var(--ring)}
+.om-copy{display:flex;gap:8px;align-items:center}
+.om-copy .om-input{flex:1;min-width:0;font-family:Menlo,Consolas,monospace;font-size:12.5px;background:var(--bg)}
+.om-tag{display:inline-block;padding:2px 9px;border-radius:99px;background:#f3f4f6;color:var(--text);font-size:11.5px;font-weight:600;white-space:nowrap}
+.om-tag.is-ok{background:#dcfce7;color:#15803d}
+.om-tag.is-warn{background:#fef3c7;color:#92400e}
+.om-tag.is-bad{background:#fee2e2;color:#b91c1c}
+.om-tag.is-info{background:#e0f2fe;color:#0369a1}
+.om-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.om-tools code{padding:3px 9px;border:1px solid var(--line);background:var(--bg)}
+.om-tools code.is-write{background:#fef3c7;border-color:#fde68a;color:#92400e}
+.om-scroll{overflow-x:auto}
+.om table{width:100%;border-collapse:collapse;margin:0}
+.om th,.om td{padding:11px 14px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+.om th:first-child,.om td:first-child{padding-left:22px}
+.om th:last-child,.om td:last-child{padding-right:22px}
+.om thead th{border-top:0;background:var(--bg);color:var(--muted);font-size:12px;font-weight:600}
+.om td form{margin:0;white-space:nowrap;text-align:right}
+.om-empty{padding:34px 22px;text-align:center;color:var(--muted)}
+.om-note{display:flex;gap:12px;align-items:flex-start;margin-bottom:16px;padding:13px 16px;border-radius:12px;border:1px solid var(--line);background:#fff}
+.om-note.is-ok{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+.om-note.is-bad{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.om-note.is-warn{background:#fffbeb;border-color:#fde68a;color:#92400e}
+.om-note .fa{margin-top:3px}
+.om ol.om-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 16px;padding:0;list-style:none;counter-reset:s}
+.om-steps li{counter-increment:s;padding:14px 16px;border-radius:14px;background:#fff;border:1px solid var(--line);color:var(--muted)}
+.om-steps li:before{content:counter(s);display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-bottom:8px;border-radius:50%;background:var(--soft);color:var(--acc2);font-weight:700}
+.om-steps strong{display:block;color:var(--ink)}
+.om-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.om-two h3{font-size:14px;font-weight:600;margin-bottom:8px}
+.om ol,.om ul.om-list{padding-left:18px;margin:0}
+.om li{margin-bottom:5px}
+.om summary{display:list-item;cursor:pointer;color:var(--acc);font-weight:600;border-radius:4px}
+.om details pre{margin-top:8px;min-width:260px}
+.om .pagination{margin:0}
+@media (max-width:767px){.om{padding:12px 0}.om-row,.om-row.is-wide,.om-two,.om-steps{grid-template-columns:minmax(0,1fr)}.om-head,.om-body,.om-row,.om-foot{padding-left:16px;padding-right:16px}}
+@media (prefers-reduced-motion:reduce){.om *{transition:none!important}}
+</style>
   <div class="container-fluid">
-    {% if error %}<div class="alert alert-danger"><i class="fa fa-exclamation-circle"></i> {{ error|e }}</div>{% endif %}
-    {% if success %}<div class="alert alert-success"><i class="fa fa-check-circle"></i> {{ success|e }}</div>{% endif %}
-    {% if not tables_ok %}
-    <div class="alert alert-danger"><i class="fa fa-exclamation-circle"></i> Database tables are missing. Uninstall and install the module again in Extensions &gt; Modules.</div>
-    {% endif %}
+  <div class="om">
+    <header class="om-hero">
+      <div class="om-brand">
+        <div class="om-logo" aria-hidden="true"><i class="fa fa-plug"></i></div>
+        <div>
+          <h1>OPC MCP Tools<span class="om-ver">v{{ version|e }}</span></h1>
+          <p>Lets AI assistants such as Claude work with this store.</p>
+        </div>
+      </div>
+      <div class="om-side">
+        <span class="om-state {% if module_opc_mcp_tools_status %}is-on{% endif %}"><i></i>{% if module_opc_mcp_tools_status %}Endpoint on{% else %}Endpoint off{% endif %}</span>
+        <a href="{{ cancel }}" class="om-btn"><i class="fa fa-reply"></i> Extensions</a>
+      </div>
+    </header>
+    <nav class="om-tabs">
+      {% set icons = {'Connection': 'fa-link', 'Tools': 'fa-wrench', 'Code': 'fa-code', 'Activity': 'fa-history', 'Security': 'fa-shield'} %}
+      {% for item in nav %}<a href="{{ item.href }}" {% if item.active %}class="is-active" aria-current="page"{% endif %}><i class="fa {{ icons[item.text] }}"></i>{{ item.text }}</a>{% endfor %}
+    </nav>
 
-    {% if new_key %}
-    <div class="alert alert-warning">
-      <h4><i class="fa fa-key"></i> New API key created &mdash; copy it now, it will not be shown again</h4>
-      <p><strong>Key:</strong></p>
-      <input type="text" class="form-control" readonly value="{{ new_key|e }}" onclick="this.select()" style="font-family:monospace">
-      <p style="margin-top:10px"><strong>Connector URL (key in URL, for Claude custom connectors):</strong></p>
-      <input type="text" class="form-control" readonly value="{{ endpoint|e }}&amp;key={{ new_key|e }}" onclick="this.select()" style="font-family:monospace">
-      <p style="margin-top:10px"><strong>Or use the plain endpoint with the header</strong> <code>Authorization: Bearer {{ new_key|e }}</code></p>
-    </div>
-    {% endif %}
+    {% if error %}<div class="om-note is-bad" role="alert"><i class="fa fa-exclamation-circle"></i><div>{{ error|e }}</div></div>{% endif %}
+    {% if success %}<div class="om-note is-ok" role="status"><i class="fa fa-check-circle"></i><div>{{ success|e }}</div></div>{% endif %}
+    {% if not tables_ok %}<div class="om-note is-bad"><i class="fa fa-exclamation-circle"></i><div>Database tables are missing. Uninstall and install the module again in Extensions &gt; Modules.</div></div>{% endif %}
 
-    <ul class="nav nav-tabs" style="margin-bottom:15px">
-      {% for item in nav %}<li {% if item.active %}class="active"{% endif %}><a href="{{ item.href }}">{{ item.text }}</a></li>{% endfor %}
-    </ul>
 {% if page == 'connection' %}
-    <div class="panel panel-default">
-      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-cog"></i> Status</h3></div>
-      <div class="panel-body">
-        <form action="{{ action_save }}" method="post" class="form-horizontal">
-          <div class="form-group">
-            <label class="col-sm-2 control-label">Endpoint URL</label>
-            <div class="col-sm-10">
-              <input type="text" class="form-control" readonly value="{{ endpoint|e }}" onclick="this.select()" style="font-family:monospace">
-              <p class="help-block">MCP Streamable HTTP endpoint (POST, JSON responses).</p>
-            </div>
+    {% if new_key %}
+    <section class="om-card om-newkey">
+      <div class="om-head"><div><h2>Your new API key</h2><p>Copy it now. It will not be shown again.</p></div><span class="om-tag is-warn">Shown once</span></div>
+      <div class="om-body">
+        <p><label>Key</label></p><div class="om-copy"><input type="text" class="om-input" readonly aria-label="New API key" value="{{ new_key|e }}" onclick="this.select()"><button type="button" class="om-btn" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div>
+        <p style="margin-top:14px"><label>Connector URL for Claude</label></p><div class="om-copy"><input type="text" class="om-input" readonly aria-label="Connector URL" value="{{ endpoint|e }}&amp;key={{ new_key|e }}" onclick="this.select()"><button type="button" class="om-btn" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if release %}
+    <div class="om-note is-warn"><i class="fa fa-download"></i><div><strong>Version {{ release.version|e }} is available.</strong> See Updates below.</div></div>
+    {% endif %}
+
+    <section class="om-card">
+      <form action="{{ action_save }}" method="post">
+          <div class="om-row is-wide">
+            <div><h3>Endpoint URL</h3><p>The address AI clients connect to.</p></div>
+            <div><div class="om-copy"><input type="text" class="om-input" readonly aria-label="Endpoint URL" value="{{ endpoint|e }}" onclick="this.select()"><button type="button" class="om-btn" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div></div>
           </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label">Status</label>
-            <div class="col-sm-10">
-              <select name="module_opc_mcp_tools_status" class="form-control">
-                <option value="1" {% if module_opc_mcp_tools_status %}selected{% endif %}>Enabled</option>
-                <option value="0" {% if not module_opc_mcp_tools_status %}selected{% endif %}>Disabled (endpoint returns 404)</option>
-              </select>
-            </div>
+          <div class="om-row">
+            <div><h3>Endpoint</h3><p>When off, the address above returns 404.</p></div>
+            <div><label class="om-switch" aria-label="Endpoint on"><input type="checkbox" name="module_opc_mcp_tools_status" value="1" {% if module_opc_mcp_tools_status %}checked{% endif %}><span></span></label></div>
           </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label">Keep SKU equal to model</label>
-            <div class="col-sm-10">
-              <select name="module_opc_mcp_tools_sku_from_model" class="form-control">
-                <option value="0" {% if not module_opc_mcp_tools_sku_from_model %}selected{% endif %}>No (leave SKU unchanged)</option>
-                <option value="1" {% if module_opc_mcp_tools_sku_from_model %}selected{% endif %}>Yes (changing model also updates SKU)</option>
-              </select>
-              <p class="help-block">Enable only if this store always uses the model code as the SKU.</p>
-            </div>
+          <div class="om-row">
+            <div><h3>Keep SKU equal to model</h3><p>When the AI changes a product model, change its SKU too. Enable only if this store always uses the model code as the SKU.</p></div>
+            <div><label class="om-switch" aria-label="Keep SKU equal to model"><input type="checkbox" name="module_opc_mcp_tools_sku_from_model" value="1" {% if module_opc_mcp_tools_sku_from_model %}checked{% endif %}><span></span></label></div>
           </div>
-          {% if can_modify %}
-          <div class="text-right"><button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save</button></div>
-          {% endif %}
+          {% if can_modify %}<div class="om-foot"><button type="submit" class="om-btn is-primary">Save changes</button></div>{% endif %}
+      </form>
+    </section>
+
+    <section class="om-card">
+      <div class="om-head"><div><h2>API keys</h2><p>One key per person or app. Start with read only.</p></div></div>
+      {% if keys %}
+      <div class="om-scroll">
+        <table>
+          <thead><tr><th>Name</th><th>Permission</th><th>Status</th><th>Last used</th><th></th></tr></thead>
+          <tbody>
+            {% for key in keys %}
+            <tr>
+              <td><strong>{{ key.name|e }}</strong><br><code>ocmcp_…{{ key.key_hint|e }}</code></td>
+              <td>{% if key.permission == 'write' %}<span class="om-tag is-warn">Read + write</span>{% else %}<span class="om-tag is-info">Read only</span>{% endif %}</td>
+              <td>{% if key.status %}<span class="om-tag is-ok">Active</span>{% else %}<span class="om-tag">Disabled</span>{% endif %}</td>
+              <td>{% if key.date_last_used %}{{ key.date_last_used|e }}<br><span class="text-muted">{{ key.last_ip|e }}</span>{% else %}<span class="text-muted">Never</span>{% endif %}</td>
+              <td>
+                {% if can_modify %}
+                <form action="{{ action_key }}" method="post">
+                  <input type="hidden" name="key_id" value="{{ key.key_id }}">
+                  {% if key.status %}<button name="key_action" value="disable" class="om-btn is-sm">Disable</button>{% else %}<button name="key_action" value="enable" class="om-btn is-sm">Enable</button>{% endif %}
+                  {% if key.permission == 'write' %}<button name="key_action" value="read" class="om-btn is-sm">Make read only</button>{% else %}<button name="key_action" value="write" class="om-btn is-sm" onclick="return confirm('Allow this key to change store data?')">Allow writes</button>{% endif %}
+                  <button name="key_action" value="delete" class="om-btn is-sm is-danger" aria-label="Delete key" onclick="return confirm('Delete this key? Connectors using it will stop working.')"><i class="fa fa-trash"></i></button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="om-empty">No keys yet. Create one below to connect an AI client.</div>
+      {% endif %}
+      {% if can_modify and tables_ok %}
+      <div class="om-foot" style="justify-content:flex-start">
+        <form action="{{ action_add_key }}" method="post" class="om-inline">
+          <input type="text" name="name" maxlength="64" class="om-input" placeholder="Key name, e.g. Claude - Tina" aria-label="Key name">
+          <select name="permission" class="om-input" aria-label="Permission"><option value="read">Read only</option><option value="write">Read + write</option></select>
+          <button type="submit" class="om-btn is-primary"><i class="fa fa-plus"></i> Create key</button>
         </form>
       </div>
-    </div>
-    <div class="panel panel-default">
-      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-key"></i> API keys</h3></div>
-      <div class="panel-body">
-        <div class="table-responsive">
-          <table class="table table-bordered table-hover">
-            <thead>
-              <tr><th>ID</th><th>Name</th><th>Key</th><th>Permission</th><th>Status</th><th>Created</th><th>Last used</th><th>Last IP</th><th class="text-right">Actions</th></tr>
-            </thead>
-            <tbody>
-              {% for key in keys %}
-              <tr>
-                <td>{{ key.key_id }}</td>
-                <td>{{ key.name|e }}</td>
-                <td><code>ocmcp_…{{ key.key_hint|e }}</code></td>
-                <td>{% if key.permission == 'write' %}<span class="label label-danger">read + write</span>{% else %}<span class="label label-info">read only</span>{% endif %}</td>
-                <td>{% if key.status %}<span class="label label-success">Active</span>{% else %}<span class="label label-default">Disabled</span>{% endif %}</td>
-                <td>{{ key.date_added|e }}</td>
-                <td>{{ key.date_last_used|e }}</td>
-                <td>{{ key.last_ip|e }}</td>
-                <td class="text-right">
-                  {% if can_modify %}
-                  <form action="{{ action_key }}" method="post" style="display:inline-block">
-                    <input type="hidden" name="key_id" value="{{ key.key_id }}">
-                    {% if key.status %}
-                    <button name="key_action" value="disable" class="btn btn-default btn-xs">Disable</button>
-                    {% else %}
-                    <button name="key_action" value="enable" class="btn btn-success btn-xs">Enable</button>
-                    {% endif %}
-                    {% if key.permission == 'write' %}
-                    <button name="key_action" value="read" class="btn btn-info btn-xs">Make read-only</button>
-                    {% else %}
-                    <button name="key_action" value="write" class="btn btn-warning btn-xs" onclick="return confirm('Allow this key to change store data?')">Allow writes</button>
-                    {% endif %}
-                    <button name="key_action" value="delete" class="btn btn-danger btn-xs" onclick="return confirm('Delete this key? Connectors using it will stop working.')"><i class="fa fa-trash"></i></button>
-                  </form>
-                  {% endif %}
-                </td>
-              </tr>
-              {% else %}
-              <tr><td colspan="9" class="text-center">No keys yet.</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
+      {% endif %}
+    </section>
+
+    <section class="om-card">
+      <div class="om-head"><h2>How to connect</h2></div>
+      <div class="om-body om-two">
+        <div>
+          <h3>Claude (web or desktop app)</h3>
+          <ol>
+            <li>Create a key above.</li>
+            <li>In Claude, open Settings &rarr; Connectors &rarr; Add custom connector.</li>
+            <li>Use your store name, and this URL: <code>{{ endpoint|e }}&amp;key=YOUR_KEY</code></li>
+            <li>Leave the OAuth fields empty.</li>
+          </ol>
         </div>
-        {% if can_modify and tables_ok %}
-        <form action="{{ action_add_key }}" method="post" class="form-inline">
-          <div class="form-group"><input type="text" name="name" maxlength="64" class="form-control" placeholder="Key name, e.g. Claude - Tina"></div>
-          <div class="form-group">
-            <select name="permission" class="form-control">
-              <option value="read">Read only</option>
-              <option value="write">Read + write</option>
-            </select>
-          </div>
-          <button type="submit" class="btn btn-primary"><i class="fa fa-plus"></i> Create key</button>
-        </form>
-        {% endif %}
-      </div>
-    </div>
-    <div class="panel panel-default">
-      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-question-circle"></i> How to connect</h3></div>
-      <div class="panel-body">
-        <h4>Claude (claude.ai / desktop app) &mdash; custom connector</h4>
-        <ol>
-          <li>Create a key in the <em>API keys</em> list above (start with <strong>Read only</strong>).</li>
-          <li>In Claude: Settings &rarr; Connectors &rarr; Add custom connector.</li>
-          <li>Name: your store name. URL: <code>{{ endpoint|e }}&amp;key=YOUR_KEY</code>. Leave OAuth fields empty.</li>
-        </ol>
-        <h4>Claude Code / other MCP clients (header auth)</h4>
-        <pre>claude mcp add --transport http opencart "{{ endpoint|e }}" --header "Authorization: Bearer YOUR_KEY"</pre>
-        <h4>Notes</h4>
-        <ul>
-          <li>If Cloudflare shows a challenge / blocks requests, add a WAF skip rule for URLs containing <code>route=extension/opc_mcp_tools/server</code>.</li>
-          <li>Maintenance mode blocks the endpoint (OpenCart shows the maintenance page to non-admins).</li>
-          <li>Write tools only appear for keys with <em>Read + write</em>. Every write is logged here with the data before the change.</li>
-        </ul>
-      </div>
-    </div>
-    <div class="panel panel-default">
-      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-download"></i> Updates</h3></div>
-      <div class="panel-body">
-        <p>Installed version: <strong>{{ version }}</strong></p>
-        {% if release %}
-        <div class="alert alert-info">
-          <p><strong>Version {{ release.version|e }} is available.</strong> <a href="{{ release.url|e }}" target="_blank" rel="noopener">Release notes</a></p>
-          {% if release.notes %}<pre style="max-height:200px;overflow:auto">{{ release.notes|e }}</pre>{% endif %}
+        <div>
+          <h3>Claude Code and other MCP clients</h3>
+          <pre>claude mcp add --transport http opencart "{{ endpoint|e }}" --header "Authorization: Bearer YOUR_KEY"</pre>
+          <ul class="om-list" style="margin-top:12px">
+            <li>If Cloudflare blocks requests, add a WAF skip rule for URLs containing <code>route=extension/opc_mcp_tools/server</code>.</li>
+            <li>Maintenance mode blocks the endpoint.</li>
+          </ul>
         </div>
-        {% endif %}
-        {% if not can_update %}
-        <p class="text-warning">One-click update is not available on this server. Upload the release zip with the Extension Installer.</p>
-        {% endif %}
-        {% if can_modify %}
-        <form action="{{ action_check }}" method="post" style="display:inline-block"><button type="submit" class="btn btn-default"><i class="fa fa-refresh"></i> Check now</button></form>
-        {% if release and can_update %}
-        <form action="{{ action_update }}" method="post" style="display:inline-block" onsubmit="return confirm('Update the module now?')"><button type="submit" class="btn btn-primary"><i class="fa fa-download"></i> Update to {{ release.version|e }}</button></form>
-        {% endif %}
-        {% if backup %}
-        <form action="{{ action_rollback }}" method="post" style="display:inline-block" onsubmit="return confirm('Restore the previous version?')"><button type="submit" class="btn btn-warning"><i class="fa fa-undo"></i> Restore {{ backup|e }}</button></form>
-        {% endif %}
-        {% endif %}
       </div>
-    </div>
+    </section>
+
+    <section class="om-card">
+      <div class="om-head"><div><h2>Updates</h2><p>Installed version {{ version|e }}</p></div>
+        {% if release %}<span class="om-tag is-warn">{{ release.version|e }} available</span>{% endif %}</div>
+      {% if release or not can_update %}
+      <div class="om-body">
+        {% if release %}<p><a href="{{ release.url|e }}" target="_blank" rel="noopener">Release notes</a></p>{% if release.notes %}<pre style="margin-top:8px;max-height:200px">{{ release.notes|e }}</pre>{% endif %}{% endif %}
+        {% if not can_update %}<p>One-click update is not available on this server. Upload the release zip with the Extension Installer.</p>{% endif %}
+      </div>
+      {% endif %}
+      {% if can_modify %}
+      <div class="om-foot">
+        {% if backup %}<form action="{{ action_rollback }}" method="post" onsubmit="return confirm('Restore the previous version?')"><button type="submit" class="om-btn"><i class="fa fa-undo"></i> Restore {{ backup|e }}</button></form>{% endif %}
+        <form action="{{ action_check }}" method="post"><button type="submit" class="om-btn"><i class="fa fa-refresh"></i> Check now</button></form>
+        {% if release and can_update %}<form action="{{ action_update }}" method="post" onsubmit="return confirm('Update the module now?')"><button type="submit" class="om-btn is-primary"><i class="fa fa-download"></i> Update to {{ release.version|e }}</button></form>{% endif %}
+      </div>
+      {% endif %}
+    </section>
+
 {% elseif page == 'tools' %}
-    <div class="panel panel-default">
-      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-wrench"></i> Tool groups</h3></div>
-      <div class="panel-body">
-        <form action="{{ action_save_tools }}" method="post">
-          <table class="table table-bordered">
-            <thead><tr><th style="width:80px">On</th><th style="width:200px">Group</th><th>Tools</th></tr></thead>
-            <tbody>
-              {% for group in groups %}
-              <tr>
-                <td class="text-center"><input type="checkbox" name="groups[]" value="{{ group.key }}" {% if group.enabled %}checked{% endif %}></td>
-                <td><strong>{{ group.label|e }}</strong><br><span class="text-muted">{{ group.help|e }}</span></td>
-                <td>{% for tool in group.tools %}<span class="label {% if tool.write %}label-warning{% else %}label-default{% endif %}" title="{{ tool.title|e }}" style="display:inline-block;margin:2px">{{ tool.name|e }}</span> {% endfor %}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-          <p class="help-block">Orange tools change data and are offered only to keys with Read + write.</p>
-          {% if can_modify %}
-          <div class="text-right"><button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save</button></div>
-          {% endif %}
-        </form>
-      </div>
-    </div>
+    <section class="om-card">
+      <form action="{{ action_save_tools }}" method="post">
+        <div class="om-head"><div><h2>Tool groups</h2><p>Choose what the AI can use. Highlighted tools change data and need a Read + write key.</p></div></div>
+        {% for group in groups %}
+        <div class="om-row">
+          <div>
+            <h3>{{ group.label|e }} <span class="om-tag">{{ group.tools|length }} tools</span></h3>
+            <p>{{ group.help|e }}</p>
+            <div class="om-tools">{% for tool in group.tools %}<code {% if tool.write %}class="is-write"{% endif %} title="{{ tool.title|e }}{% if tool.write %} (changes data){% endif %}">{{ tool.name|e }}</code>{% endfor %}</div>
+          </div>
+          <div><label class="om-switch" aria-label="{{ group.label|e }} tools"><input type="checkbox" name="groups[]" value="{{ group.key }}" {% if group.enabled %}checked{% endif %}><span></span></label></div>
+        </div>
+        {% endfor %}
+          {% if can_modify %}<div class="om-foot"><button type="submit" class="om-btn is-primary">Save changes</button></div>{% endif %}
+      </form>
+    </section>
+
 {% elseif page == 'code' %}
-    <div class="alert alert-info">
-      Modifications drafted by the AI are always saved <strong>disabled</strong>. Read the XML, enable the ones you accept, then press <strong>Refresh</strong> in
-      <a href="{{ modifications_url }}">Extensions &gt; Modifications</a>. To undo: disable and Refresh again.
-      {% if not code_on %}<br>The <strong>Code</strong> tool group is switched off; turn it on in <a href="{{ tools_url }}">Tools</a> to let the AI read code.{% endif %}
-    </div>
+    {% if not code_on %}<div class="om-note is-warn"><i class="fa fa-power-off"></i><div>The <strong>Code</strong> tool group is off. <a href="{{ tools_url }}">Turn it on in Tools</a> to let the AI read code.</div></div>{% endif %}
+    <ol class="om-steps">
+      <li><strong>Read the XML</strong>The AI saves every change disabled.</li>
+      <li><strong>Enable it here</strong>Only the ones you accept.</li>
+      <li><strong>Press Refresh</strong>In <a href="{{ modifications_url }}">Extensions &gt; Modifications</a>. To undo, disable and Refresh again.</li>
+    </ol>
     {% for mod in mods %}
-    <div class="panel panel-default">
-      <div class="panel-heading">
-        <h3 class="panel-title">
-          {% if mod.status %}<span class="label label-success">Enabled</span>{% else %}<span class="label label-default">Disabled</span>{% endif %}
-          {{ mod.name }} <code>{{ mod.code|e }}</code>
-        </h3>
+    <section class="om-card">
+      <div class="om-head">
+        <div><h2>{{ mod.name }}</h2><p><code>{{ mod.code|e }}</code></p></div>
+        {% if mod.status %}<span class="om-tag is-ok">Enabled</span>{% else %}<span class="om-tag">Disabled</span>{% endif %}
       </div>
-      <div class="panel-body">
-        <pre style="max-height:420px;overflow:auto;white-space:pre-wrap">{{ mod.pretty|e }}</pre>
-        {% if can_modify %}
+      <div class="om-body"><pre>{{ mod.pretty|e }}</pre></div>
+      {% if can_modify %}
+      <div class="om-foot">
         <form action="{{ action_modification }}" method="post">
           <input type="hidden" name="modification_id" value="{{ mod.modification_id }}">
           <input type="hidden" name="checksum" value="{{ mod.checksum }}">
-          {% if mod.status %}
-          <button name="modification_action" value="disable" class="btn btn-default"><i class="fa fa-pause"></i> Disable</button>
-          {% else %}
-          <button name="modification_action" value="enable" class="btn btn-warning" onclick="return confirm('This code will run on your store after Refresh. Have you read it?')"><i class="fa fa-check"></i> Enable</button>
-          {% endif %}
+          {% if mod.status %}<button name="modification_action" value="disable" class="om-btn">Disable</button>{% else %}<button name="modification_action" value="enable" class="om-btn is-primary" onclick="return confirm('This code will run on your store after Refresh. Have you read it?')">Enable</button>{% endif %}
+        </form>
+      </div>
+      {% endif %}
+    </section>
+    {% else %}
+    <section class="om-card"><div class="om-empty">No modifications yet. Ask your AI assistant to change something in the theme, and it will appear here for review.</div></section>
+    {% endfor %}
+
+{% elseif page == 'activity' %}
+    <section class="om-card">
+      <div class="om-head">
+        <div><h2>Activity</h2><p>{{ log_total }} entries</p></div>
+        <form action="index.php" method="get" class="om-inline">
+          <input type="hidden" name="route" value="extension/module/opc_mcp_tools/activity">
+          <input type="hidden" name="user_token" value="{{ user_token|e }}">
+          <input type="text" name="filter_tool" value="{{ filter_tool|e }}" class="om-input" placeholder="Tool name" aria-label="Tool name">
+          <select name="filter_status" class="om-input" aria-label="Status">
+            <option value="">Any status</option>
+            {% for s in ['ok', 'dry_run', 'error', 'denied'] %}<option value="{{ s }}" {% if filter_status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="om-btn"><i class="fa fa-filter"></i> Filter</button>
+        </form>
+      </div>
+      {% if logs %}
+      <div class="om-scroll">
+        <table>
+          <thead><tr><th>Time</th><th>Tool</th><th>Status</th><th>Key</th><th>Details</th></tr></thead>
+          <tbody>
+            {% for log in logs %}
+            <tr>
+              <td style="white-space:nowrap">{{ log.date_added|e }}<br><span class="text-muted">{{ log.duration_ms }} ms</span></td>
+              <td><code>{{ log.tool|e }}</code></td>
+              <td>{% if log.status == 'ok' %}<span class="om-tag is-ok">ok</span>{% elseif log.status == 'dry_run' %}<span class="om-tag is-info">dry run</span>{% else %}<span class="om-tag is-bad">{{ log.status|e }}</span>{% endif %}</td>
+              <td>{{ log.key_name|e }}<br><span class="text-muted">{{ log.ip|e }}</span></td>
+              <td>
+                {% if log.message %}<div class="text-danger">{{ log.message|e }}</div>{% endif %}
+                <details><summary>Arguments</summary><pre>{{ log.arguments|e }}</pre></details>
+                {% if log.before_data %}<details><summary>Data before change</summary><pre>{{ log.before_data|e }}</pre></details>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="om-empty">Nothing logged yet.</div>
+      {% endif %}
+      <div class="om-foot" style="justify-content:space-between">
+        <div>{{ pagination }}</div>
+        {% if can_modify %}
+        <form action="{{ action_purge }}" method="post" class="om-inline" onsubmit="return confirm('Delete old log entries?')">
+          Delete entries older than <input type="number" name="days" value="{{ module_opc_mcp_tools_log_days|e }}" min="1" class="om-input" style="width:90px" aria-label="Days"> days
+          <button type="submit" class="om-btn is-danger">Delete</button>
         </form>
         {% endif %}
       </div>
-    </div>
-    {% else %}
-    <p class="text-center">No modifications drafted by the AI yet.</p>
-    {% endfor %}
-{% elseif page == 'activity' %}
-    <div class="panel panel-default">
-      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-list"></i> Audit log ({{ log_total }})</h3></div>
-      <div class="panel-body">
-        <form action="index.php" method="get" class="form-inline" style="margin-bottom:10px">
-          <input type="hidden" name="route" value="extension/module/opc_mcp_tools/activity">
-          <input type="hidden" name="user_token" value="{{ user_token|e }}">
-          <input type="text" name="filter_tool" value="{{ filter_tool|e }}" class="form-control" placeholder="Tool name">
-          <select name="filter_status" class="form-control">
-            <option value="">Any status</option>
-            {% for s in ['ok', 'dry_run', 'error', 'denied'] %}
-            <option value="{{ s }}" {% if filter_status == s %}selected{% endif %}>{{ s }}</option>
-            {% endfor %}
-          </select>
-          <button type="submit" class="btn btn-default"><i class="fa fa-filter"></i> Filter</button>
-        </form>
-        <div class="table-responsive">
-          <table class="table table-bordered table-condensed">
-            <thead><tr><th>Date</th><th>Key</th><th>Tool</th><th>Status</th><th>ms</th><th>IP</th><th>Details</th></tr></thead>
-            <tbody>
-              {% for log in logs %}
-              <tr>
-                <td style="white-space:nowrap">{{ log.date_added|e }}</td>
-                <td>{{ log.key_name|e }}</td>
-                <td><code>{{ log.tool|e }}</code></td>
-                <td>
-                  {% if log.status == 'ok' %}<span class="label label-success">ok</span>
-                  {% elseif log.status == 'dry_run' %}<span class="label label-info">dry run</span>
-                  {% else %}<span class="label label-danger">{{ log.status|e }}</span>{% endif %}
-                </td>
-                <td>{{ log.duration_ms }}</td>
-                <td>{{ log.ip|e }}</td>
-                <td>
-                  {% if log.message %}<div class="text-danger">{{ log.message|e }}</div>{% endif %}
-                  <details><summary>Arguments</summary><pre style="max-height:300px;overflow:auto">{{ log.arguments|e }}</pre></details>
-                  {% if log.before_data %}<details><summary>Data before change</summary><pre style="max-height:300px;overflow:auto">{{ log.before_data|e }}</pre></details>{% endif %}
-                </td>
-              </tr>
-              {% else %}
-              <tr><td colspan="7" class="text-center">No log entries.</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <div class="row"><div class="col-sm-8">{{ pagination }}</div>
-          <div class="col-sm-4 text-right">
-            {% if can_modify %}
-            <form action="{{ action_purge }}" method="post" class="form-inline" onsubmit="return confirm('Delete old log entries?')">
-              Delete entries older than <input type="number" name="days" value="{{ module_opc_mcp_tools_log_days|e }}" min="1" class="form-control input-sm" style="width:80px"> days
-              <button type="submit" class="btn btn-danger btn-sm">Purge</button>
-            </form>
-            {% endif %}
-          </div>
-        </div>
-      </div>
-    </div>
+    </section>
+
 {% else %}
-    <div class="panel panel-default">
-      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-shield"></i> Access</h3></div>
-      <div class="panel-body">
-        <form action="{{ action_save_security }}" method="post" class="form-horizontal">
-          <div class="form-group">
-            <label class="col-sm-2 control-label">Allow key in URL</label>
-            <div class="col-sm-10">
-              <select name="module_opc_mcp_tools_url_key" class="form-control">
-                <option value="1" {% if module_opc_mcp_tools_url_key %}selected{% endif %}>Yes (&amp;key=... needed for Claude custom connectors)</option>
-                <option value="0" {% if not module_opc_mcp_tools_url_key %}selected{% endif %}>No (only Authorization / X-MCP-Key headers)</option>
-              </select>
-              <p class="help-block">Keys in URLs can end up in web server / proxy logs. Rotate keys if a URL leaks.</p>
-            </div>
+    <section class="om-card">
+      <form action="{{ action_save_security }}" method="post">
+        <div class="om-head"><div><h2>Access and logging</h2></div></div>
+          <div class="om-row">
+            <div><h3>Allow key in URL</h3><p>Claude custom connectors need this. URLs can end up in server logs, so replace a key if its URL leaks.</p></div>
+            <div><label class="om-switch" aria-label="Allow key in URL"><input type="checkbox" name="module_opc_mcp_tools_url_key" value="1" {% if module_opc_mcp_tools_url_key %}checked{% endif %}><span></span></label></div>
           </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label">IP allow list</label>
-            <div class="col-sm-10">
-              <textarea name="module_opc_mcp_tools_ip_allowlist" rows="3" class="form-control" placeholder="Empty = any IP. One IP or CIDR per line, e.g. 203.0.113.10 or 160.79.104.0/23">{{ module_opc_mcp_tools_ip_allowlist|e }}</textarea>
-            </div>
+          <div class="om-row is-wide">
+            <div><h3>IP allow list</h3><p>One IP or CIDR range per line. Leave empty to allow any address.</p></div>
+            <div><textarea name="module_opc_mcp_tools_ip_allowlist" rows="3" class="om-input" aria-label="IP allow list" placeholder="203.0.113.10&#10;160.79.104.0/23">{{ module_opc_mcp_tools_ip_allowlist|e }}</textarea></div>
           </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label">Use Cloudflare client IP</label>
-            <div class="col-sm-10">
-              <select name="module_opc_mcp_tools_trust_cf" class="form-control">
-                <option value="0" {% if not module_opc_mcp_tools_trust_cf %}selected{% endif %}>No (use REMOTE_ADDR)</option>
-                <option value="1" {% if module_opc_mcp_tools_trust_cf %}selected{% endif %}>Yes (use CF-Connecting-IP header)</option>
-              </select>
-              <p class="help-block">Enable only if the site is behind Cloudflare and the origin firewall accepts web traffic from Cloudflare only; otherwise the header can be spoofed.</p>
-            </div>
+          <div class="om-row">
+            <div><h3>Use Cloudflare client IP</h3><p>Only if the site is behind Cloudflare and the server accepts web traffic from Cloudflare only. Otherwise the address can be faked.</p></div>
+            <div><label class="om-switch" aria-label="Use Cloudflare client IP"><input type="checkbox" name="module_opc_mcp_tools_trust_cf" value="1" {% if module_opc_mcp_tools_trust_cf %}checked{% endif %}><span></span></label></div>
           </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label">Log read tools</label>
-            <div class="col-sm-10">
-              <select name="module_opc_mcp_tools_log_reads" class="form-control">
-                <option value="0" {% if not module_opc_mcp_tools_log_reads %}selected{% endif %}>No (log writes, errors and denials only)</option>
-                <option value="1" {% if module_opc_mcp_tools_log_reads %}selected{% endif %}>Yes (log every tool call)</option>
-              </select>
-            </div>
+          <div class="om-row">
+            <div><h3>Log read tools</h3><p>Changes, errors and refusals are always logged. Turn on to log reads too.</p></div>
+            <div><label class="om-switch" aria-label="Log read tools"><input type="checkbox" name="module_opc_mcp_tools_log_reads" value="1" {% if module_opc_mcp_tools_log_reads %}checked{% endif %}><span></span></label></div>
           </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label">Keep log (days)</label>
-            <div class="col-sm-10">
-              <input type="number" min="1" max="3650" name="module_opc_mcp_tools_log_days" value="{{ module_opc_mcp_tools_log_days|e }}" class="form-control">
-            </div>
+          <div class="om-row">
+            <div><h3>Keep log for</h3><p>Days before entries are removed.</p></div>
+            <div><input type="number" min="1" max="3650" name="module_opc_mcp_tools_log_days" value="{{ module_opc_mcp_tools_log_days|e }}" class="om-input" style="width:120px" aria-label="Days to keep log"></div>
           </div>
-          {% if can_modify %}
-          <div class="text-right"><button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save</button></div>
-          {% endif %}
-        </form>
-      </div>
-    </div>
+          {% if can_modify %}<div class="om-foot"><button type="submit" class="om-btn is-primary">Save changes</button></div>{% endif %}
+      </form>
+    </section>
 {% endif %}
   </div>
+  </div>
 </div>
+<script>
+(function () {
+  var buttons = document.querySelectorAll('.om [data-om-copy]');
+  Array.prototype.forEach.call(buttons, function (button) {
+    button.addEventListener('click', function () {
+      var input = button.parentNode.querySelector('input');
+      var label = button.querySelector('span');
+      var done = function () {
+        label.textContent = 'Copied';
+        setTimeout(function () { label.textContent = 'Copy'; }, 1600);
+      };
+      var fallback = function () {
+        input.select();
+        if (document.execCommand('copy')) { done(); }
+      };
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(input.value).then(done, fallback);
+      } else {
+        fallback();
+      }
+    });
+  });
+})();
+</script>
 {{ footer }}
