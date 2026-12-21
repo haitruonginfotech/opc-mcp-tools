@@ -1,0 +1,255 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="pull-right">
+        <a href="{{ cancel }}" class="btn btn-default"><i class="fa fa-reply"></i> Back</a>
+      </div>
+      <h1>{{ heading_title|e }}</h1>
+      <ul class="breadcrumb">
+        {% for breadcrumb in breadcrumbs %}
+        <li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text|e }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="container-fluid">
+    {% if error %}<div class="alert alert-danger"><i class="fa fa-exclamation-circle"></i> {{ error|e }}</div>{% endif %}
+    {% if success %}<div class="alert alert-success"><i class="fa fa-check-circle"></i> {{ success|e }}</div>{% endif %}
+    {% if not tables_ok %}
+    <div class="alert alert-danger"><i class="fa fa-exclamation-circle"></i> Database tables are missing. Uninstall and install the module again in Extensions &gt; Modules.</div>
+    {% endif %}
+
+    {% if new_key %}
+    <div class="alert alert-warning">
+      <h4><i class="fa fa-key"></i> New API key created &mdash; copy it now, it will not be shown again</h4>
+      <p><strong>Key:</strong></p>
+      <input type="text" class="form-control" readonly value="{{ new_key|e }}" onclick="this.select()" style="font-family:monospace">
+      <p style="margin-top:10px"><strong>Connector URL (key in URL, for Claude custom connectors):</strong></p>
+      <input type="text" class="form-control" readonly value="{{ endpoint|e }}&amp;key={{ new_key|e }}" onclick="this.select()" style="font-family:monospace">
+      <p style="margin-top:10px"><strong>Or use the plain endpoint with the header</strong> <code>Authorization: Bearer {{ new_key|e }}</code></p>
+    </div>
+    {% endif %}
+
+    <ul class="nav nav-tabs">
+      <li class="active"><a href="#tab-settings" data-toggle="tab"><i class="fa fa-cog"></i> Settings</a></li>
+      <li><a href="#tab-keys" data-toggle="tab"><i class="fa fa-key"></i> API keys ({{ keys|length }})</a></li>
+      <li><a href="#tab-log" data-toggle="tab"><i class="fa fa-list"></i> Audit log ({{ log_total }})</a></li>
+      <li><a href="#tab-help" data-toggle="tab"><i class="fa fa-question-circle"></i> How to connect</a></li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- Settings -->
+      <div class="tab-pane active" id="tab-settings">
+        <form action="{{ action_save }}" method="post" class="form-horizontal">
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Endpoint URL</label>
+            <div class="col-sm-10">
+              <input type="text" class="form-control" readonly value="{{ endpoint|e }}" onclick="this.select()" style="font-family:monospace">
+              <p class="help-block">MCP Streamable HTTP endpoint (POST, JSON responses).</p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Status</label>
+            <div class="col-sm-10">
+              <select name="module_opc_mcp_tools_status" class="form-control">
+                <option value="1" {% if module_opc_mcp_tools_status %}selected{% endif %}>Enabled</option>
+                <option value="0" {% if not module_opc_mcp_tools_status %}selected{% endif %}>Disabled (endpoint returns 404)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Allow key in URL</label>
+            <div class="col-sm-10">
+              <select name="module_opc_mcp_tools_url_key" class="form-control">
+                <option value="1" {% if module_opc_mcp_tools_url_key %}selected{% endif %}>Yes (&amp;key=... needed for Claude custom connectors)</option>
+                <option value="0" {% if not module_opc_mcp_tools_url_key %}selected{% endif %}>No (only Authorization / X-MCP-Key headers)</option>
+              </select>
+              <p class="help-block">Keys in URLs can end up in web server / proxy logs. Rotate keys if a URL leaks.</p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">IP allow list</label>
+            <div class="col-sm-10">
+              <textarea name="module_opc_mcp_tools_ip_allowlist" rows="3" class="form-control" placeholder="Empty = any IP. One IP or CIDR per line, e.g. 203.0.113.10 or 160.79.104.0/23">{{ module_opc_mcp_tools_ip_allowlist|e }}</textarea>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Use Cloudflare client IP</label>
+            <div class="col-sm-10">
+              <select name="module_opc_mcp_tools_trust_cf" class="form-control">
+                <option value="0" {% if not module_opc_mcp_tools_trust_cf %}selected{% endif %}>No (use REMOTE_ADDR)</option>
+                <option value="1" {% if module_opc_mcp_tools_trust_cf %}selected{% endif %}>Yes (use CF-Connecting-IP header)</option>
+              </select>
+              <p class="help-block">Enable only if the site is behind Cloudflare and the origin firewall accepts web traffic from Cloudflare only; otherwise the header can be spoofed.</p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Keep SKU equal to model</label>
+            <div class="col-sm-10">
+              <select name="module_opc_mcp_tools_sku_from_model" class="form-control">
+                <option value="0" {% if not module_opc_mcp_tools_sku_from_model %}selected{% endif %}>No (leave SKU unchanged)</option>
+                <option value="1" {% if module_opc_mcp_tools_sku_from_model %}selected{% endif %}>Yes (changing model also updates SKU)</option>
+              </select>
+              <p class="help-block">Enable only if this store always uses the model code as the SKU.</p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Log read tools</label>
+            <div class="col-sm-10">
+              <select name="module_opc_mcp_tools_log_reads" class="form-control">
+                <option value="0" {% if not module_opc_mcp_tools_log_reads %}selected{% endif %}>No (log writes, errors and denials only)</option>
+                <option value="1" {% if module_opc_mcp_tools_log_reads %}selected{% endif %}>Yes (log every tool call)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Keep log (days)</label>
+            <div class="col-sm-10">
+              <input type="number" min="1" max="3650" name="module_opc_mcp_tools_log_days" value="{{ module_opc_mcp_tools_log_days|e }}" class="form-control">
+            </div>
+          </div>
+          {% if can_modify %}
+          <div class="text-right"><button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save</button></div>
+          {% endif %}
+        </form>
+      </div>
+
+      <!-- Keys -->
+      <div class="tab-pane" id="tab-keys">
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover">
+            <thead>
+              <tr><th>ID</th><th>Name</th><th>Key</th><th>Permission</th><th>Status</th><th>Created</th><th>Last used</th><th>Last IP</th><th class="text-right">Actions</th></tr>
+            </thead>
+            <tbody>
+              {% for key in keys %}
+              <tr>
+                <td>{{ key.key_id }}</td>
+                <td>{{ key.name|e }}</td>
+                <td><code>ocmcp_…{{ key.key_hint|e }}</code></td>
+                <td>{% if key.permission == 'write' %}<span class="label label-danger">read + write</span>{% else %}<span class="label label-info">read only</span>{% endif %}</td>
+                <td>{% if key.status %}<span class="label label-success">Active</span>{% else %}<span class="label label-default">Disabled</span>{% endif %}</td>
+                <td>{{ key.date_added|e }}</td>
+                <td>{{ key.date_last_used|e }}</td>
+                <td>{{ key.last_ip|e }}</td>
+                <td class="text-right">
+                  {% if can_modify %}
+                  <form action="{{ action_key }}" method="post" style="display:inline-block">
+                    <input type="hidden" name="key_id" value="{{ key.key_id }}">
+                    {% if key.status %}
+                    <button name="key_action" value="disable" class="btn btn-default btn-xs">Disable</button>
+                    {% else %}
+                    <button name="key_action" value="enable" class="btn btn-success btn-xs">Enable</button>
+                    {% endif %}
+                    {% if key.permission == 'write' %}
+                    <button name="key_action" value="read" class="btn btn-info btn-xs">Make read-only</button>
+                    {% else %}
+                    <button name="key_action" value="write" class="btn btn-warning btn-xs" onclick="return confirm('Allow this key to change store data?')">Allow writes</button>
+                    {% endif %}
+                    <button name="key_action" value="delete" class="btn btn-danger btn-xs" onclick="return confirm('Delete this key? Connectors using it will stop working.')"><i class="fa fa-trash"></i></button>
+                  </form>
+                  {% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="9" class="text-center">No keys yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if can_modify and tables_ok %}
+        <form action="{{ action_add_key }}" method="post" class="form-inline">
+          <div class="form-group"><input type="text" name="name" maxlength="64" class="form-control" placeholder="Key name, e.g. Claude - Tina"></div>
+          <div class="form-group">
+            <select name="permission" class="form-control">
+              <option value="read">Read only</option>
+              <option value="write">Read + write</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary"><i class="fa fa-plus"></i> Create key</button>
+        </form>
+        {% endif %}
+      </div>
+
+      <!-- Log -->
+      <div class="tab-pane" id="tab-log">
+        <form action="{{ action_filter }}" method="get" class="form-inline" style="margin-bottom:10px">
+          <input type="hidden" name="route" value="extension/module/opc_mcp_tools">
+          <input type="hidden" name="user_token" value="{{ user_token|e }}">
+          <input type="text" name="filter_tool" value="{{ filter_tool|e }}" class="form-control" placeholder="Tool name">
+          <select name="filter_status" class="form-control">
+            <option value="">Any status</option>
+            {% for s in ['ok', 'dry_run', 'error', 'denied'] %}
+            <option value="{{ s }}" {% if filter_status == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-default"><i class="fa fa-filter"></i> Filter</button>
+        </form>
+        <div class="table-responsive">
+          <table class="table table-bordered table-condensed">
+            <thead><tr><th>Date</th><th>Key</th><th>Tool</th><th>Status</th><th>ms</th><th>IP</th><th>Details</th></tr></thead>
+            <tbody>
+              {% for log in logs %}
+              <tr>
+                <td style="white-space:nowrap">{{ log.date_added|e }}</td>
+                <td>{{ log.key_name|e }}</td>
+                <td><code>{{ log.tool|e }}</code></td>
+                <td>
+                  {% if log.status == 'ok' %}<span class="label label-success">ok</span>
+                  {% elseif log.status == 'dry_run' %}<span class="label label-info">dry run</span>
+                  {% else %}<span class="label label-danger">{{ log.status|e }}</span>{% endif %}
+                </td>
+                <td>{{ log.duration_ms }}</td>
+                <td>{{ log.ip|e }}</td>
+                <td>
+                  {% if log.message %}<div class="text-danger">{{ log.message|e }}</div>{% endif %}
+                  <details><summary>Arguments</summary><pre style="max-height:300px;overflow:auto">{{ log.arguments|e }}</pre></details>
+                  {% if log.before_data %}<details><summary>Data before change</summary><pre style="max-height:300px;overflow:auto">{{ log.before_data|e }}</pre></details>{% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="7" class="text-center">No log entries.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="row"><div class="col-sm-8">{{ pagination }}</div>
+          <div class="col-sm-4 text-right">
+            {% if can_modify %}
+            <form action="{{ action_purge }}" method="post" class="form-inline" onsubmit="return confirm('Delete old log entries?')">
+              Delete entries older than <input type="number" name="days" value="{{ module_opc_mcp_tools_log_days|e }}" min="1" class="form-control input-sm" style="width:80px"> days
+              <button type="submit" class="btn btn-danger btn-sm">Purge</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Help -->
+      <div class="tab-pane" id="tab-help">
+        <h4>Claude (claude.ai / desktop app) &mdash; custom connector</h4>
+        <ol>
+          <li>Create a key in the <em>API keys</em> tab (start with <strong>Read only</strong>).</li>
+          <li>In Claude: Settings &rarr; Connectors &rarr; Add custom connector.</li>
+          <li>Name: your store name. URL: <code>{{ endpoint|e }}&amp;key=YOUR_KEY</code>. Leave OAuth fields empty.</li>
+        </ol>
+        <h4>Claude Code / other MCP clients (header auth)</h4>
+        <pre>claude mcp add --transport http opencart "{{ endpoint|e }}" --header "Authorization: Bearer YOUR_KEY"</pre>
+        <h4>Notes</h4>
+        <ul>
+          <li>If Cloudflare shows a challenge / blocks requests, add a WAF skip rule for URLs containing <code>route=extension/opc_mcp_tools/server</code>.</li>
+          <li>Maintenance mode blocks the endpoint (OpenCart shows the maintenance page to non-admins).</li>
+          <li>Write tools only appear for keys with <em>Read + write</em>. Every write is logged here with the data before the change.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+$(function () {
+  var hash = window.location.hash;
+  if (hash && $('a[href="' + hash + '"]').length) { $('a[href="' + hash + '"]').tab('show'); }
+});
+</script>
+{{ footer }}

@@ -1,0 +1,47 @@
+# Push a tag like v1.1.0 -> runs the tests, builds opc-mcp-tools-1.1.0.ocmod.zip and attaches it to a GitHub release.
+# The tag must equal OpcMcp\Server::VERSION. Run manually to just get the zip as a build artifact.
+name: Release zip
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli, curl, mbstring
+      - name: Test
+        env:
+          MCP_DB_USER: root
+          MCP_DB_PASS: root
+        run: |
+          sudo systemctl start mysql
+          git clone -q --depth 1 --branch 3.0.3.9 https://github.com/opencart/opencart.git "$RUNNER_TEMP/oc"
+          OC_ROOT="$RUNNER_TEMP/oc/upload" bash tests/run_tests.sh
+      - name: Build zip
+        id: zip
+        run: |
+          VERSION=$(grep -oP "const VERSION = '\K[^']+" upload/system/library/opcmcp/server.php)
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$VERSION" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION $VERSION"; exit 1
+          fi
+          python3 build.py
+          cp dist/opc-mcp-tools.ocmod.zip "opc-mcp-tools-$VERSION.ocmod.zip"
+          echo "file=opc-mcp-tools-$VERSION.ocmod.zip" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.zip.outputs.file }}
+          path: ${{ steps.zip.outputs.file }}
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: ${{ steps.zip.outputs.file }}
