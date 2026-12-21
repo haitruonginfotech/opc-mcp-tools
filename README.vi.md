@@ -23,6 +23,19 @@ Extension cho OpenCart 3.0.x, biến shop thành **máy chủ MCP** để trợ 
 claude mcp add --transport http mystore "https://<shop>/index.php?route=extension/opc_mcp_tools/server" --header "Authorization: Bearer <KEY>"
 ```
 
+## Menu quản trị
+
+Module thêm mục **MCP Tools** ở menu trái (nâng cấp từ 1.1.0: mở module một lần ở Extensions > Modules để menu xuất hiện).
+
+- **Connection:** trạng thái, API key, hướng dẫn kết nối, cập nhật.
+- **Tools:** bật/tắt nhóm công cụ.
+- **Activity:** nhật ký.
+- **Security:** key trong URL, danh sách IP, Cloudflare, ghi log.
+
+## Cập nhật
+
+Trang Connection hỏi GitHub bản mới tối đa một lần mỗi ngày khi được mở. Admin bấm một nút để cập nhật; không tự cài ngầm. Chỉ cài file zip đã ký đúng khóa của dự án, file cũ được sao lưu và có nút khôi phục. Nếu hosting không cho ghi file thì upload zip bằng Extension Installer.
+
 ## Công cụ
 
 | Nhóm | Đọc | Ghi |
@@ -42,5 +55,6 @@ Chi tiết kỹ thuật, bảo mật, xử lý sự cố và cách chạy test: 
 
 | Phiên bản | Thay đổi |
 |---|---|
+| 1.2.0 | Menu MCP Tools, bật/tắt nhóm công cụ, cập nhật một nút có ký và khôi phục. |
 | 1.1.0 | "SKU = model" thành tùy chọn, mặc định tắt. Bản đầu tiên trong repo, có workflow phát hành. |
 | 1.0.0 | Bản đầu: 29 công cụ, API key, nhật ký. |

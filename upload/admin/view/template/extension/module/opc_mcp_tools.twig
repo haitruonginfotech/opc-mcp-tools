@@ -5,7 +5,7 @@
       <div class="pull-right">
         <a href="{{ cancel }}" class="btn btn-default"><i class="fa fa-reply"></i> Back</a>
       </div>
-      <h1>{{ heading_title|e }}</h1>
+      <h1>{{ title|e }}</h1>
       <ul class="breadcrumb">
         {% for breadcrumb in breadcrumbs %}
         <li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text|e }}</a></li>
@@ -31,16 +31,13 @@
     </div>
     {% endif %}
 
-    <ul class="nav nav-tabs">
-      <li class="active"><a href="#tab-settings" data-toggle="tab"><i class="fa fa-cog"></i> Settings</a></li>
-      <li><a href="#tab-keys" data-toggle="tab"><i class="fa fa-key"></i> API keys ({{ keys|length }})</a></li>
-      <li><a href="#tab-log" data-toggle="tab"><i class="fa fa-list"></i> Audit log ({{ log_total }})</a></li>
-      <li><a href="#tab-help" data-toggle="tab"><i class="fa fa-question-circle"></i> How to connect</a></li>
+    <ul class="nav nav-tabs" style="margin-bottom:15px">
+      {% for item in nav %}<li {% if item.active %}class="active"{% endif %}><a href="{{ item.href }}">{{ item.text }}</a></li>{% endfor %}
     </ul>
-
-    <div class="tab-content">
-      <!-- Settings -->
-      <div class="tab-pane active" id="tab-settings">
+{% if page == 'connection' %}
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-cog"></i> Status</h3></div>
+      <div class="panel-body">
         <form action="{{ action_save }}" method="post" class="form-horizontal">
           <div class="form-group">
             <label class="col-sm-2 control-label">Endpoint URL</label>
@@ -59,32 +56,6 @@
             </div>
           </div>
           <div class="form-group">
-            <label class="col-sm-2 control-label">Allow key in URL</label>
-            <div class="col-sm-10">
-              <select name="module_opc_mcp_tools_url_key" class="form-control">
-                <option value="1" {% if module_opc_mcp_tools_url_key %}selected{% endif %}>Yes (&amp;key=... needed for Claude custom connectors)</option>
-                <option value="0" {% if not module_opc_mcp_tools_url_key %}selected{% endif %}>No (only Authorization / X-MCP-Key headers)</option>
-              </select>
-              <p class="help-block">Keys in URLs can end up in web server / proxy logs. Rotate keys if a URL leaks.</p>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label">IP allow list</label>
-            <div class="col-sm-10">
-              <textarea name="module_opc_mcp_tools_ip_allowlist" rows="3" class="form-control" placeholder="Empty = any IP. One IP or CIDR per line, e.g. 203.0.113.10 or 160.79.104.0/23">{{ module_opc_mcp_tools_ip_allowlist|e }}</textarea>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label">Use Cloudflare client IP</label>
-            <div class="col-sm-10">
-              <select name="module_opc_mcp_tools_trust_cf" class="form-control">
-                <option value="0" {% if not module_opc_mcp_tools_trust_cf %}selected{% endif %}>No (use REMOTE_ADDR)</option>
-                <option value="1" {% if module_opc_mcp_tools_trust_cf %}selected{% endif %}>Yes (use CF-Connecting-IP header)</option>
-              </select>
-              <p class="help-block">Enable only if the site is behind Cloudflare and the origin firewall accepts web traffic from Cloudflare only; otherwise the header can be spoofed.</p>
-            </div>
-          </div>
-          <div class="form-group">
             <label class="col-sm-2 control-label">Keep SKU equal to model</label>
             <div class="col-sm-10">
               <select name="module_opc_mcp_tools_sku_from_model" class="form-control">
@@ -94,29 +65,15 @@
               <p class="help-block">Enable only if this store always uses the model code as the SKU.</p>
             </div>
           </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label">Log read tools</label>
-            <div class="col-sm-10">
-              <select name="module_opc_mcp_tools_log_reads" class="form-control">
-                <option value="0" {% if not module_opc_mcp_tools_log_reads %}selected{% endif %}>No (log writes, errors and denials only)</option>
-                <option value="1" {% if module_opc_mcp_tools_log_reads %}selected{% endif %}>Yes (log every tool call)</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label">Keep log (days)</label>
-            <div class="col-sm-10">
-              <input type="number" min="1" max="3650" name="module_opc_mcp_tools_log_days" value="{{ module_opc_mcp_tools_log_days|e }}" class="form-control">
-            </div>
-          </div>
           {% if can_modify %}
           <div class="text-right"><button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save</button></div>
           {% endif %}
         </form>
       </div>
-
-      <!-- Keys -->
-      <div class="tab-pane" id="tab-keys">
+    </div>
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-key"></i> API keys</h3></div>
+      <div class="panel-body">
         <div class="table-responsive">
           <table class="table table-bordered table-hover">
             <thead>
@@ -171,11 +128,80 @@
         </form>
         {% endif %}
       </div>
-
-      <!-- Log -->
-      <div class="tab-pane" id="tab-log">
-        <form action="{{ action_filter }}" method="get" class="form-inline" style="margin-bottom:10px">
-          <input type="hidden" name="route" value="extension/module/opc_mcp_tools">
+    </div>
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-question-circle"></i> How to connect</h3></div>
+      <div class="panel-body">
+        <h4>Claude (claude.ai / desktop app) &mdash; custom connector</h4>
+        <ol>
+          <li>Create a key in the <em>API keys</em> list above (start with <strong>Read only</strong>).</li>
+          <li>In Claude: Settings &rarr; Connectors &rarr; Add custom connector.</li>
+          <li>Name: your store name. URL: <code>{{ endpoint|e }}&amp;key=YOUR_KEY</code>. Leave OAuth fields empty.</li>
+        </ol>
+        <h4>Claude Code / other MCP clients (header auth)</h4>
+        <pre>claude mcp add --transport http opencart "{{ endpoint|e }}" --header "Authorization: Bearer YOUR_KEY"</pre>
+        <h4>Notes</h4>
+        <ul>
+          <li>If Cloudflare shows a challenge / blocks requests, add a WAF skip rule for URLs containing <code>route=extension/opc_mcp_tools/server</code>.</li>
+          <li>Maintenance mode blocks the endpoint (OpenCart shows the maintenance page to non-admins).</li>
+          <li>Write tools only appear for keys with <em>Read + write</em>. Every write is logged here with the data before the change.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-download"></i> Updates</h3></div>
+      <div class="panel-body">
+        <p>Installed version: <strong>{{ version }}</strong></p>
+        {% if release %}
+        <div class="alert alert-info">
+          <p><strong>Version {{ release.version|e }} is available.</strong> <a href="{{ release.url|e }}" target="_blank" rel="noopener">Release notes</a></p>
+          {% if release.notes %}<pre style="max-height:200px;overflow:auto">{{ release.notes|e }}</pre>{% endif %}
+        </div>
+        {% endif %}
+        {% if not can_update %}
+        <p class="text-warning">One-click update is not available on this server. Upload the release zip with the Extension Installer.</p>
+        {% endif %}
+        {% if can_modify %}
+        <form action="{{ action_check }}" method="post" style="display:inline-block"><button type="submit" class="btn btn-default"><i class="fa fa-refresh"></i> Check now</button></form>
+        {% if release and can_update %}
+        <form action="{{ action_update }}" method="post" style="display:inline-block" onsubmit="return confirm('Update the module now?')"><button type="submit" class="btn btn-primary"><i class="fa fa-download"></i> Update to {{ release.version|e }}</button></form>
+        {% endif %}
+        {% if backup %}
+        <form action="{{ action_rollback }}" method="post" style="display:inline-block" onsubmit="return confirm('Restore the previous version?')"><button type="submit" class="btn btn-warning"><i class="fa fa-undo"></i> Restore {{ backup|e }}</button></form>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+{% elseif page == 'tools' %}
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-wrench"></i> Tool groups</h3></div>
+      <div class="panel-body">
+        <form action="{{ action_save_tools }}" method="post">
+          <table class="table table-bordered">
+            <thead><tr><th style="width:80px">On</th><th style="width:200px">Group</th><th>Tools</th></tr></thead>
+            <tbody>
+              {% for group in groups %}
+              <tr>
+                <td class="text-center"><input type="checkbox" name="groups[]" value="{{ group.key }}" {% if group.enabled %}checked{% endif %}></td>
+                <td><strong>{{ group.label|e }}</strong><br><span class="text-muted">{{ group.help|e }}</span></td>
+                <td>{% for tool in group.tools %}<span class="label {% if tool.write %}label-warning{% else %}label-default{% endif %}" title="{{ tool.title|e }}" style="display:inline-block;margin:2px">{{ tool.name|e }}</span> {% endfor %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <p class="help-block">Orange tools change data and are offered only to keys with Read + write.</p>
+          {% if can_modify %}
+          <div class="text-right"><button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save</button></div>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+{% elseif page == 'activity' %}
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-list"></i> Audit log ({{ log_total }})</h3></div>
+      <div class="panel-body">
+        <form action="index.php" method="get" class="form-inline" style="margin-bottom:10px">
+          <input type="hidden" name="route" value="extension/module/opc_mcp_tools/activity">
           <input type="hidden" name="user_token" value="{{ user_token|e }}">
           <input type="text" name="filter_tool" value="{{ filter_tool|e }}" class="form-control" placeholder="Tool name">
           <select name="filter_status" class="form-control">
@@ -225,31 +251,60 @@
           </div>
         </div>
       </div>
-
-      <!-- Help -->
-      <div class="tab-pane" id="tab-help">
-        <h4>Claude (claude.ai / desktop app) &mdash; custom connector</h4>
-        <ol>
-          <li>Create a key in the <em>API keys</em> tab (start with <strong>Read only</strong>).</li>
-          <li>In Claude: Settings &rarr; Connectors &rarr; Add custom connector.</li>
-          <li>Name: your store name. URL: <code>{{ endpoint|e }}&amp;key=YOUR_KEY</code>. Leave OAuth fields empty.</li>
-        </ol>
-        <h4>Claude Code / other MCP clients (header auth)</h4>
-        <pre>claude mcp add --transport http opencart "{{ endpoint|e }}" --header "Authorization: Bearer YOUR_KEY"</pre>
-        <h4>Notes</h4>
-        <ul>
-          <li>If Cloudflare shows a challenge / blocks requests, add a WAF skip rule for URLs containing <code>route=extension/opc_mcp_tools/server</code>.</li>
-          <li>Maintenance mode blocks the endpoint (OpenCart shows the maintenance page to non-admins).</li>
-          <li>Write tools only appear for keys with <em>Read + write</em>. Every write is logged here with the data before the change.</li>
-        </ul>
+    </div>
+{% else %}
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-shield"></i> Access</h3></div>
+      <div class="panel-body">
+        <form action="{{ action_save_security }}" method="post" class="form-horizontal">
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Allow key in URL</label>
+            <div class="col-sm-10">
+              <select name="module_opc_mcp_tools_url_key" class="form-control">
+                <option value="1" {% if module_opc_mcp_tools_url_key %}selected{% endif %}>Yes (&amp;key=... needed for Claude custom connectors)</option>
+                <option value="0" {% if not module_opc_mcp_tools_url_key %}selected{% endif %}>No (only Authorization / X-MCP-Key headers)</option>
+              </select>
+              <p class="help-block">Keys in URLs can end up in web server / proxy logs. Rotate keys if a URL leaks.</p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">IP allow list</label>
+            <div class="col-sm-10">
+              <textarea name="module_opc_mcp_tools_ip_allowlist" rows="3" class="form-control" placeholder="Empty = any IP. One IP or CIDR per line, e.g. 203.0.113.10 or 160.79.104.0/23">{{ module_opc_mcp_tools_ip_allowlist|e }}</textarea>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Use Cloudflare client IP</label>
+            <div class="col-sm-10">
+              <select name="module_opc_mcp_tools_trust_cf" class="form-control">
+                <option value="0" {% if not module_opc_mcp_tools_trust_cf %}selected{% endif %}>No (use REMOTE_ADDR)</option>
+                <option value="1" {% if module_opc_mcp_tools_trust_cf %}selected{% endif %}>Yes (use CF-Connecting-IP header)</option>
+              </select>
+              <p class="help-block">Enable only if the site is behind Cloudflare and the origin firewall accepts web traffic from Cloudflare only; otherwise the header can be spoofed.</p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Log read tools</label>
+            <div class="col-sm-10">
+              <select name="module_opc_mcp_tools_log_reads" class="form-control">
+                <option value="0" {% if not module_opc_mcp_tools_log_reads %}selected{% endif %}>No (log writes, errors and denials only)</option>
+                <option value="1" {% if module_opc_mcp_tools_log_reads %}selected{% endif %}>Yes (log every tool call)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Keep log (days)</label>
+            <div class="col-sm-10">
+              <input type="number" min="1" max="3650" name="module_opc_mcp_tools_log_days" value="{{ module_opc_mcp_tools_log_days|e }}" class="form-control">
+            </div>
+          </div>
+          {% if can_modify %}
+          <div class="text-right"><button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save</button></div>
+          {% endif %}
+        </form>
       </div>
     </div>
+{% endif %}
   </div>
 </div>
-<script>
-$(function () {
-  var hash = window.location.hash;
-  if (hash && $('a[href="' + hash + '"]').length) { $('a[href="' + hash + '"]').tab('show'); }
-});
-</script>
 {{ footer }}

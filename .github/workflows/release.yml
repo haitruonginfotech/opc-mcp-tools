@@ -37,11 +37,20 @@ jobs:
           python3 build.py
           cp dist/opc-mcp-tools.ocmod.zip "opc-mcp-tools-$VERSION.ocmod.zip"
           echo "file=opc-mcp-tools-$VERSION.ocmod.zip" >> "$GITHUB_OUTPUT"
+      - name: Sign zip
+        env:
+          OPCMCP_SIGNING_KEY: ${{ secrets.OPCMCP_SIGNING_KEY }}
+        run: bash bin/sign-release.sh "${{ steps.zip.outputs.file }}"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.zip.outputs.file }}
-          path: ${{ steps.zip.outputs.file }}
+          path: |
+            ${{ steps.zip.outputs.file }}
+            ${{ steps.zip.outputs.file }}.sig
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
-          files: ${{ steps.zip.outputs.file }}
+          generate_release_notes: true
+          files: |
+            ${{ steps.zip.outputs.file }}
+            ${{ steps.zip.outputs.file }}.sig

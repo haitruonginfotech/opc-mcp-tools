@@ -346,6 +346,14 @@ check('read_log path traversal blocked', $r['isError'], $r['raw']);
 $r = tool($readKey, 'read_log', array('list' => true));
 check('read_log list', !$r['isError'] && count($r['data']['files']) >= 1, $r['text']);
 
+echo "\nTool groups\n";
+$db->query("INSERT INTO setting SET store_id = 0, code = 'module_opc_mcp_tools', `key` = 'module_opc_mcp_tools_disabled_groups', `value` = 'sales', serialized = 0");
+$r = tool($readKey, 'list_orders', array());
+check('tool of a disabled group is unavailable', $r['isError'] || strpos($r['raw'], 'Unknown tool') !== false, $r['raw']);
+$r = tool($readKey, 'search_products', array());
+check('other groups still work', !$r['isError'], $r['raw']);
+$db->query("DELETE FROM setting WHERE `key` = 'module_opc_mcp_tools_disabled_groups'");
+
 echo "\nWrite tools\n";
 $r = tool($writeKey, 'update_product', array('product_id' => 100, 'price' => 189.5, 'quantity' => 7, 'dry_run' => true));
 $price = $db->query("SELECT price FROM product WHERE product_id = 100")->row['price'];

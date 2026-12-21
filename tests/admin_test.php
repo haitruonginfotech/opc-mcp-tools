@@ -26,6 +26,11 @@ class StubLoader {
 			return;
 		}
 
+		if ($route === 'setting/event') {
+			$this->registry->set($key, new StubEventModel());
+			return;
+		}
+
 		require_once $build . '/admin/model/' . $route . '.php';
 		$class = 'Model' . str_replace(' ', '', ucwords(str_replace(array('/', '_'), ' ', $route)));
 		$this->registry->set($key, new $class($this->registry));
@@ -57,6 +62,13 @@ class StubSettingModel {
 	public function deleteSetting($code) { $this->db->query("DELETE FROM setting WHERE code = '" . $this->db->escape($code) . "'"); }
 }
 
+class StubEventModel {
+	public static $events = array();
+	public function getEventByCode($code) { return isset(self::$events[$code]) ? self::$events[$code] : array(); }
+	public function addEvent($code, $trigger, $action) { self::$events[$code] = array($trigger, $action); }
+	public function deleteEventByCode($code) { unset(self::$events[$code]); }
+}
+
 class StubLanguage { public $data = array(); public function get($k) { return isset($this->data[$k]) ? $this->data[$k] : $k; } }
 class StubUrl { public function link($route, $args = '', $secure = false) { return 'admin/index.php?route=' . $route . '&' . $args; } }
 class StubUser { public $modify = true; public function hasPermission($type, $route) { return $type === 'access' || $this->modify; } }
@@ -74,6 +86,10 @@ $registry->set('document', new StubDocument());
 $registry->set('session', (object)array('data' => array('user_token' => 'tok')));
 $registry->set('response', new StubResponse());
 
+define('DIR_APPLICATION', sys_get_temp_dir() . '/opcmcp_admin/');
+define('DIR_CATALOG', sys_get_temp_dir() . '/opcmcp_catalog/');
+define('DIR_STORAGE', sys_get_temp_dir() . '/opcmcp_storage/');
+
 require_once $build . '/admin/controller/extension/module/opc_mcp_tools.php';
 $db = $registry->get('db');
 $pass = 0; $fail = 0;
@@ -85,22 +101,35 @@ function run($registry, $method, $post = null) {
 	return 'ok';
 }
 
+$db->query("DELETE FROM setting WHERE code IN ('module_opc_mcp_tools', 'opc_mcp_tools_update')");
 $db->query("DROP TABLE IF EXISTS opc_mcp_tools_key");
 $db->query("DROP TABLE IF EXISTS opc_mcp_tools_log");
 run($registry, 'install');
 check('install creates tables', (bool)$db->query("SHOW TABLES LIKE 'opc\\_mcp\\_tools\\_key'")->num_rows && (bool)$db->query("SHOW TABLES LIKE 'opc\\_mcp\\_tools\\_log'")->num_rows);
 check('install writes default settings (disabled)', $db->query("SELECT value FROM setting WHERE `key` = 'module_opc_mcp_tools_status'")->row['value'] === '0');
 
+$db->query("INSERT INTO setting SET store_id = 0, code = 'opc_mcp_tools_update', `key` = 'opc_mcp_tools_update_checked', `value` = '" . time() . "', serialized = 0");
 run($registry, 'index');
 $data = $registry->get('load')->viewData;
 check('index renders with endpoint', $data['endpoint'] === 'https://shop.example.test/index.php?route=extension/opc_mcp_tools/server' && $data['tables_ok'] === true && $data['keys'] === array());
 
-check('save redirects', run($registry, 'save', array('module_opc_mcp_tools_status' => '1', 'module_opc_mcp_tools_url_key' => '1', 'module_opc_mcp_tools_ip_allowlist' => "203.0.113.5\n10.0.0.0/8", 'module_opc_mcp_tools_log_days' => '30')) === 'redirect');
-check('save stores settings', $db->query("SELECT value FROM setting WHERE `key` = 'module_opc_mcp_tools_status'")->row['value'] === '1' && $db->query("SELECT value FROM setting WHERE `key` = 'module_opc_mcp_tools_log_days'")->row['value'] === '30');
+check('install registers the menu event', isset(StubEventModel::$events['opc_mcp_tools']));
+function setting($db, $key) { $r = $db->query("SELECT value FROM setting WHERE `key` = 'module_opc_mcp_tools_" . $db->escape($key) . "'"); return $r->num_rows ? $r->row['value'] : null; }
 
-run($registry, 'save', array('module_opc_mcp_tools_status' => '1', 'module_opc_mcp_tools_ip_allowlist' => 'not-an-ip'));
-check('invalid allowlist rejected', strpos($registry->get('session')->data['mcp_error'], 'not-an-ip') !== false && $db->query("SELECT value FROM setting WHERE `key` = 'module_opc_mcp_tools_ip_allowlist'")->row['value'] === "203.0.113.5\n10.0.0.0/8");
+check('save redirects', run($registry, 'save', array('module_opc_mcp_tools_status' => '1')) === 'redirect');
+run($registry, 'saveSecurity', array('module_opc_mcp_tools_url_key' => '1', 'module_opc_mcp_tools_ip_allowlist' => "203.0.113.5\n10.0.0.0/8", 'module_opc_mcp_tools_log_days' => '30'));
+check('each page keeps the other settings', setting($db, 'status') === '1' && setting($db, 'log_days') === '30');
+
+run($registry, 'saveSecurity', array('module_opc_mcp_tools_ip_allowlist' => 'not-an-ip'));
+check('invalid allowlist rejected', strpos($registry->get('session')->data['mcp_error'], 'not-an-ip') !== false && setting($db, 'ip_allowlist') === "203.0.113.5\n10.0.0.0/8");
 unset($registry->get('session')->data['mcp_error']);
+
+run($registry, 'saveTools', array('groups' => array('system', 'catalog', 'content')));
+check('saveTools stores disabled groups', setting($db, 'disabled_groups') === 'sales');
+run($registry, 'tools');
+$groups = $registry->get('load')->viewData['groups'];
+check('tools page lists groups', count($groups) === 4 && $groups[2]['enabled'] === false && count($groups[1]['tools']) > 3);
+foreach (array('activity', 'security') as $p) { run($registry, $p); check("$p page renders", $registry->get('load')->viewData['page'] === $p); }
 
 run($registry, 'addKey', array('name' => 'Claude Tina', 'permission' => 'read'));
 $newKey = $registry->get('session')->data['mcp_new_key'];
@@ -131,6 +160,7 @@ run($registry, 'keyAction', array('key_id' => $row['key_id'], 'key_action' => 'd
 check('keyAction delete', (int)$db->query("SELECT COUNT(*) AS n FROM opc_mcp_tools_key")->row['n'] === 0);
 
 run($registry, 'uninstall');
+check('uninstall removes the menu event', !StubEventModel::$events);
 check('uninstall drops tables + settings', !$db->query("SHOW TABLES LIKE 'opc\\_mcp\\_tools\\_key'")->num_rows && !$db->query("SELECT * FROM setting WHERE code = 'module_opc_mcp_tools'")->num_rows);
 
 // Restore state for endpoint tests.

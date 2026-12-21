@@ -1,0 +1,292 @@
+<?php
+namespace OpcMcp;
+
+/**
+ * Self-update from GitHub releases. Admin side only; deliberately not an MCP tool.
+ *
+ * A release is installed only when its zip carries a valid RSA-SHA256 signature for the bundled
+ * public key, every entry belongs to this module and its version is newer than the installed one.
+ * Replaced files are backed up first and restored if writing fails.
+ */
+class Updater {
+	const REPO = 'haitruonginfotech/opc-mcp-tools';
+	const MAX_BYTES = 5242880;
+
+	private static $allowed = array(
+		'#^admin/(controller|model)/extension/module/opc_mcp_tools\.php$#D',
+		'#^admin/language/[a-z]{2}-[a-z]{2}/extension/module/opc_mcp_tools\.php$#D',
+		'#^admin/view/template/extension/module/opc_mcp_tools(_[a-z]+)?\.twig$#D',
+		'#^catalog/controller/extension/opc_mcp_tools/[a-z_]+\.php$#D',
+		'#^system/library/opcmcp/([a-z]+/)?[a-z_\-]+\.(php|pem)$#D',
+	);
+
+	private $roots;
+	private $backupDir;
+	private $publicKey;
+	private $fetch;
+
+	/**
+	 * @param array $roots array('admin' => DIR_APPLICATION, 'catalog' => DIR_CATALOG, 'system' => DIR_SYSTEM)
+	 * @param callable|null $fetch function($url) returning the body; defaults to cURL
+	 */
+	public function __construct(array $roots, $backupDir, $publicKey = null, $fetch = null) {
+		$this->roots = $roots;
+		$this->backupDir = rtrim($backupDir, '/\\') . '/';
+
+		if ($publicKey === null) {
+			$file = __DIR__ . '/release-public.pem';
+			$publicKey = is_file($file) ? file_get_contents($file) : '';
+		}
+
+		$this->publicKey = $publicKey;
+		$this->fetch = $fetch ? $fetch : array($this, 'download');
+	}
+
+	public function canVerify() {
+		return $this->publicKey !== '' && function_exists('openssl_verify') && class_exists('ZipArchive');
+	}
+
+	/** @return array version, zip, sig, notes, url */
+	public function latest() {
+		$data = json_decode(call_user_func($this->fetch, 'https://api.github.com/repos/' . self::REPO . '/releases/latest'), true);
+
+		if (!isset($data['tag_name']) || !preg_match('/^v(\d+\.\d+\.\d+)$/D', $data['tag_name'], $m)) {
+			throw new \RuntimeException('GitHub returned no usable release.');
+		}
+
+		$name = 'opc-mcp-tools-' . $m[1] . '.ocmod.zip';
+		$prefix = 'https://github.com/' . self::REPO . '/releases/download/';
+		$assets = array();
+
+		foreach (isset($data['assets']) ? $data['assets'] : array() as $asset) {
+			if (strpos($asset['browser_download_url'], $prefix) === 0) {
+				$assets[$asset['name']] = $asset['browser_download_url'];
+			}
+		}
+
+		return array(
+			'version' => $m[1],
+			'zip'     => isset($assets[$name]) ? $assets[$name] : '',
+			'sig'     => isset($assets[$name . '.sig']) ? $assets[$name . '.sig'] : '',
+			'notes'   => isset($data['body']) ? substr((string)$data['body'], 0, 4000) : '',
+			'url'     => 'https://github.com/' . self::REPO . '/releases/tag/' . $data['tag_name'],
+		);
+	}
+
+	/** Downloads, verifies and installs $release. Returns the installed version. */
+	public function apply(array $release, $currentVersion) {
+		if (!$this->canVerify()) {
+			throw new \RuntimeException('This server cannot verify updates (needs the openssl and zip PHP extensions and the release public key).');
+		}
+
+		if (!version_compare($release['version'], $currentVersion, '>')) {
+			throw new \RuntimeException('Already up to date.');
+		}
+
+		if ($release['zip'] === '' || $release['sig'] === '') {
+			throw new \RuntimeException('Release ' . $release['version'] . ' has no signed package.');
+		}
+
+		$zip = call_user_func($this->fetch, $release['zip']);
+		$signature = base64_decode(trim(call_user_func($this->fetch, $release['sig'])), true);
+
+		if ($signature === false || openssl_verify($zip, $signature, $this->publicKey, OPENSSL_ALGO_SHA256) !== 1) {
+			throw new \RuntimeException('Signature check failed. Nothing was changed.');
+		}
+
+		$files = $this->unpack($zip);
+
+		if (!isset($files['system/library/opcmcp/server.php'])
+			|| !preg_match("/const VERSION = '([^']+)'/", $files['system/library/opcmcp/server.php'], $m) || $m[1] !== $release['version']) {
+			throw new \RuntimeException('Package version does not match the release. Nothing was changed.');
+		}
+
+		$this->install($files, $currentVersion, $release['version']);
+
+		return $release['version'];
+	}
+
+	/** @return array|null the newest backup: from, to, dir, files */
+	public function lastBackup() {
+		$dirs = glob($this->backupDir . '*', GLOB_ONLYDIR);
+
+		if (!$dirs) {
+			return null;
+		}
+
+		rsort($dirs);
+		$manifest = json_decode((string)@file_get_contents($dirs[0] . '/manifest.json'), true);
+
+		return $manifest ? $manifest + array('dir' => $dirs[0]) : null;
+	}
+
+	/** Puts back the files replaced by the last update. Returns the restored version. */
+	public function rollback() {
+		$backup = $this->lastBackup();
+
+		if (!$backup) {
+			throw new \RuntimeException('There is no backup to restore.');
+		}
+
+		$this->restore($backup['dir'], $backup['files']);
+		rename($backup['dir'] . '/manifest.json', $backup['dir'] . '/restored.json');
+		rename($backup['dir'], dirname($backup['dir']) . '/.used-' . basename($backup['dir']));
+
+		return $backup['from'];
+	}
+
+	private function unpack($bytes) {
+		$tmp = tempnam(sys_get_temp_dir(), 'opcmcp');
+		file_put_contents($tmp, $bytes);
+		$archive = new \ZipArchive();
+
+		if ($archive->open($tmp) !== true) {
+			unlink($tmp);
+			throw new \RuntimeException('The package is not a readable zip.');
+		}
+
+		$files = array();
+		$bad = '';
+
+		for ($i = 0; $i < $archive->numFiles; $i++) {
+			$name = $archive->getNameIndex($i);
+
+			if (substr($name, -1) === '/') {
+				continue;
+			}
+
+			$rel = strpos($name, 'upload/') === 0 ? substr($name, 7) : '';
+
+			if (!$this->isAllowed($rel)) {
+				$bad = $name;
+				break;
+			}
+
+			$files[$rel] = $archive->getFromIndex($i);
+		}
+
+		$archive->close();
+		unlink($tmp);
+
+		if ($bad !== '' || !$files) {
+			throw new \RuntimeException('Unexpected file in package: ' . $bad . '. Nothing was changed.');
+		}
+
+		return $files;
+	}
+
+	private function isAllowed($rel) {
+		foreach (self::$allowed as $pattern) {
+			if (preg_match($pattern, $rel)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private function target($rel) {
+		list($area, $path) = explode('/', $rel, 2);
+
+		return $this->roots[$area] . $path;
+	}
+
+	private function install(array $files, $from, $to) {
+		foreach ($files as $rel => $content) {
+			$path = $this->target($rel);
+			$probe = $path;
+
+			while (!file_exists($probe)) {
+				$probe = dirname($probe);
+			}
+
+			if (!is_writable($probe)) {
+				throw new \RuntimeException('No write permission for ' . $rel . '. Upload the new version with the Extension Installer instead.');
+			}
+		}
+
+		$dir = $this->backupDir . date('Ymd-His') . '-' . $from;
+		$list = array();
+
+		foreach ($files as $rel => $content) {
+			$path = $this->target($rel);
+			$existed = is_file($path);
+
+			if ($existed) {
+				$this->put($dir . '/' . $rel, file_get_contents($path));
+			}
+
+			$list[] = array('rel' => $rel, 'existed' => $existed);
+		}
+
+		$this->put($dir . '/manifest.json', json_encode(array('from' => $from, 'to' => $to, 'files' => $list)));
+
+		try {
+			foreach ($files as $rel => $content) {
+				$this->put($this->target($rel), $content);
+			}
+		} catch (\RuntimeException $e) {
+			$this->restore($dir, $list);
+			throw new \RuntimeException($e->getMessage() . ' The previous files were restored.');
+		}
+	}
+
+	private function restore($dir, array $list) {
+		foreach ($list as $file) {
+			if (!$this->isAllowed($file['rel'])) {
+				continue;
+			}
+
+			$path = $this->target($file['rel']);
+
+			if ($file['existed']) {
+				$this->put($path, file_get_contents($dir . '/' . $file['rel']));
+			} elseif (is_file($path)) {
+				unlink($path);
+			}
+		}
+	}
+
+	private function put($path, $content) {
+		if (!is_dir(dirname($path)) && !@mkdir(dirname($path), 0755, true)) {
+			throw new \RuntimeException('Cannot create folder for ' . basename($path) . '.');
+		}
+
+		if (@file_put_contents($path, $content, LOCK_EX) !== strlen($content)) {
+			throw new \RuntimeException('Cannot write ' . basename($path) . '.');
+		}
+
+		if (function_exists('opcache_invalidate')) {
+			@opcache_invalidate($path, true);
+		}
+	}
+
+	private function download($url) {
+		$body = '';
+		$curl = curl_init($url);
+		curl_setopt_array($curl, array(
+			CURLOPT_FOLLOWLOCATION  => true,
+			CURLOPT_MAXREDIRS       => 5,
+			CURLOPT_PROTOCOLS       => CURLPROTO_HTTPS,
+			CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+			CURLOPT_CONNECTTIMEOUT  => 10,
+			CURLOPT_TIMEOUT         => 30,
+			CURLOPT_USERAGENT       => 'opc-mcp-tools/' . Server::VERSION,
+			CURLOPT_WRITEFUNCTION   => function ($curl, $chunk) use (&$body) {
+				$body .= $chunk;
+
+				return strlen($body) > Updater::MAX_BYTES ? 0 : strlen($chunk);
+			},
+		));
+		$ok = curl_exec($curl);
+		$code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+		$error = curl_error($curl);
+		curl_close($curl);
+
+		if (!$ok || $code !== 200) {
+			throw new \RuntimeException('Download failed (' . ($code ? 'HTTP ' . $code : $error) . ').');
+		}
+
+		return $body;
+	}
+}

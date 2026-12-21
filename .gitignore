@@ -1,5 +1,6 @@
 dist/
 *.zip
 .env
+release-private.pem
 .DS_Store
 Thumbs.db

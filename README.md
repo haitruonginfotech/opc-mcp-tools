@@ -33,7 +33,22 @@ claude mcp add --transport http mystore "https://<store>/index.php?route=extensi
 
 Auth sources, checked in this order: `Authorization: Bearer`, `X-MCP-Key` header, `&key=` query parameter. The query parameter can be switched off in settings.
 
-## Tools (v1.1.0)
+## Admin menu
+
+The module adds **MCP Tools** to the left menu (upgrading from 1.1.0: open the module once from Extensions > Modules to add it).
+
+- **Connection:** status, API keys, client setup, updates.
+- **Tools:** switch tool groups (System, Catalog, Sales, Content) on or off.
+- **Activity:** audit log.
+- **Security:** key in URL, IP allow list, Cloudflare client IP, logging.
+
+## Updates
+
+The Connection page asks GitHub for a newer release at most once a day, when the page is opened (or with *Check now*). An admin with modify permission installs it with one button. Nothing is installed automatically and no MCP tool can trigger it.
+
+A release is installed only if its zip is signed with the project key, contains only this module's files and is newer than the installed version. Replaced files are copied to `storage/opcmcp_backup/` first; **Restore** puts them back. If PHP cannot write the files, or the server lacks the `openssl` or `zip` extension, upload the release zip with the Extension Installer.
+
+## Tools (v1.2.0)
 
 Read-only tools are available to every key. Write tools are listed and allowed **only for keys with the "Read + write" permission**.
 
@@ -117,8 +132,9 @@ Classes load through OpenCart's `library()` autoloader (`OpcMcp\Tools\Catalog` â
 
 `tests/run_tests.sh` drops and rebuilds a throwaway database from `fixtures/schema.sql` (stock OpenCart 3.0.3.9 table definitions) and `fixtures/data.sql` (fictional rows), then runs:
 
-- `admin_test.php`: install/uninstall, settings validation, keys and permissions (16 checks).
-- `endpoint_test.php`: auth, protocol, every tool, SQL guard, write tools, audit log, IP allow list (144 checks).
+- `updater_test.php`: signature, package contents, backup and restore (8 checks).
+- `admin_test.php`: install/uninstall, menu, settings pages, keys and permissions (22 checks).
+- `endpoint_test.php`: auth, protocol, every tool, SQL guard, write tools, audit log, IP allow list (146 checks).
 
 It needs `OC_ROOT` (an OpenCart 3 root, for `system/engine` and `system/library`) and a MySQL/MariaDB user that can create the test database. **Never point it at production.**
 
@@ -129,12 +145,14 @@ OC_ROOT=/path/to/opencart-3 MCP_DB_USER=root MCP_DB_PASS=secret bash tests/run_t
 ## Releasing
 
 1. Raise `VERSION` in `upload/system/library/opcmcp/server.php` and add a changelog row here and in `README.vi.md`.
-2. Commit, then tag `vX.Y.Z` (must equal `VERSION`) and push the tag. `.github/workflows/release.yml` runs the tests, builds `opc-mcp-tools-X.Y.Z.ocmod.zip` and attaches it to a GitHub release.
+2. The repository secret `OPCMCP_SIGNING_KEY` holds the private key matching `upload/system/library/opcmcp/release-public.pem`. Keep a copy of the private key outside the repository: without it, installed shops cannot be updated from the admin.
+3. Commit, then tag `vX.Y.Z` (must equal `VERSION`) and push the tag. `.github/workflows/release.yml` runs the tests, builds `opc-mcp-tools-X.Y.Z.ocmod.zip`, signs it and attaches both to a GitHub release.
 
 ## Changelog
 
 | Version | Changes |
 |---|---|
+| 1.2.0 | MCP Tools menu (Connection, Tools, Activity, Security), tool group switches, one-click signed updates with restore. |
 | 1.1.0 | "SKU = model" is now an option, off by default. First repository version and release workflow. |
 | 1.0.0 | First version: 29 tools, API keys, audit log. |
 

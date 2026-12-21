@@ -2,20 +2,22 @@
 class ControllerExtensionModuleOpcMcpTools extends Controller {
 	private $route = 'extension/module/opc_mcp_tools';
 
+	private static $defaults = array(
+		'module_opc_mcp_tools_status'          => 0,
+		'module_opc_mcp_tools_url_key'         => 1,
+		'module_opc_mcp_tools_trust_cf'        => 0,
+		'module_opc_mcp_tools_ip_allowlist'    => '',
+		'module_opc_mcp_tools_log_reads'       => 0,
+		'module_opc_mcp_tools_log_days'        => 90,
+		'module_opc_mcp_tools_sku_from_model'  => 0,
+		'module_opc_mcp_tools_disabled_groups' => '',
+	);
+
 	public function install() {
 		$this->load->model('extension/module/opc_mcp_tools');
 		$this->model_extension_module_opc_mcp_tools->install();
-
-		$this->load->model('setting/setting');
-		$this->model_setting_setting->editSetting('module_opc_mcp_tools', array(
-			'module_opc_mcp_tools_status'       => 0,
-			'module_opc_mcp_tools_url_key'      => 1,
-			'module_opc_mcp_tools_trust_cf'     => 0,
-			'module_opc_mcp_tools_ip_allowlist' => '',
-			'module_opc_mcp_tools_log_reads'    => 0,
-			'module_opc_mcp_tools_log_days'     => 90,
-			'module_opc_mcp_tools_sku_from_model' => 0,
-		));
+		$this->saveSettings(self::$defaults);
+		$this->registerMenu();
 	}
 
 	public function uninstall() {
@@ -24,97 +26,70 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 
 		$this->load->model('setting/setting');
 		$this->model_setting_setting->deleteSetting('module_opc_mcp_tools');
+		$this->model_setting_setting->deleteSetting('opc_mcp_tools_update');
+
+		$this->load->model('setting/event');
+		$this->model_setting_event->deleteEventByCode('opc_mcp_tools');
 	}
 
-	public function index() {
-		$this->load->language($this->route);
-		$this->document->setTitle($this->language->get('heading_title'));
-		$this->load->model('extension/module/opc_mcp_tools');
-		$this->load->model('setting/setting');
+	/** Event admin/view/common/column_left/before: adds the MCP Tools menu. */
+	public function menu(&$route, &$data) {
+		if (!$this->user->hasPermission('access', $this->route)) {
+			return;
+		}
 
 		$token = 'user_token=' . $this->session->data['user_token'];
+		$children = array();
 
-		$data['breadcrumbs'] = array(
-			array('text' => $this->language->get('text_home'), 'href' => $this->url->link('common/dashboard', $token, true)),
-			array('text' => $this->language->get('text_extension'), 'href' => $this->url->link('marketplace/extension', $token . '&type=module', true)),
-			array('text' => $this->language->get('heading_title'), 'href' => $this->url->link($this->route, $token, true)),
-		);
-
-		foreach (array('success', 'error', 'new_key') as $flash) {
-			$data[$flash] = isset($this->session->data['mcp_' . $flash]) ? $this->session->data['mcp_' . $flash] : '';
-			unset($this->session->data['mcp_' . $flash]);
+		foreach (array('' => 'Connection', '/tools' => 'Tools', '/activity' => 'Activity', '/security' => 'Security') as $path => $name) {
+			$children[] = array('name' => $name, 'href' => $this->url->link($this->route . $path, $token, true), 'children' => array());
 		}
 
-		$data['tables_ok'] = $this->model_extension_module_opc_mcp_tools->tablesExist();
+		$data['menus'][] = array('id' => 'menu-opc-mcp', 'icon' => 'fa-plug', 'name' => 'MCP Tools', 'href' => '', 'children' => $children);
+	}
 
-		$settings = $this->model_setting_setting->getSetting('module_opc_mcp_tools');
-		$defaults = array(
-			'module_opc_mcp_tools_status' => 0, 'module_opc_mcp_tools_url_key' => 1, 'module_opc_mcp_tools_trust_cf' => 0,
-			'module_opc_mcp_tools_ip_allowlist' => '', 'module_opc_mcp_tools_log_reads' => 0, 'module_opc_mcp_tools_log_days' => 90,
-			'module_opc_mcp_tools_sku_from_model' => 0,
-		);
+	/** Connection: status, API keys, client setup, updates. */
+	public function index() {
+		$this->page('connection');
+	}
 
-		foreach ($defaults as $key => $default) {
-			$data[$key] = array_key_exists($key, $settings) ? $settings[$key] : $default;
-		}
+	public function tools() {
+		$this->page('tools');
+	}
 
-		$catalog = defined('HTTPS_CATALOG') && HTTPS_CATALOG ? HTTPS_CATALOG : HTTP_CATALOG;
-		$data['endpoint'] = rtrim($catalog, '/') . '/index.php?route=extension/opc_mcp_tools/server';
+	public function activity() {
+		$this->page('activity');
+	}
 
-		$data['keys'] = $data['tables_ok'] ? $this->model_extension_module_opc_mcp_tools->listKeys() : array();
-
-		$filterTool = isset($this->request->get['filter_tool']) ? (string)$this->request->get['filter_tool'] : '';
-		$filterStatus = isset($this->request->get['filter_status']) ? (string)$this->request->get['filter_status'] : '';
-		$page = isset($this->request->get['page']) ? max(1, (int)$this->request->get['page']) : 1;
-		$perPage = 50;
-
-		$logs = $data['tables_ok'] ? $this->model_extension_module_opc_mcp_tools->logs($perPage, ($page - 1) * $perPage, $filterTool, $filterStatus) : array('total' => 0, 'rows' => array());
-		$data['logs'] = array();
-
-		foreach ($logs['rows'] as $row) {
-			$data['logs'][] = array(
-				'log_id'      => $row['log_id'],
-				'date_added'  => $row['date_added'],
-				'key_name'    => $row['key_name'],
-				'tool'        => $row['tool'],
-				'status'      => $row['status'],
-				'message'     => $row['message'],
-				'ip'          => $row['ip'],
-				'duration_ms' => $row['duration_ms'],
-				'arguments'   => $this->prettyJson($row['arguments']),
-				'before_data' => $this->prettyJson($row['before_data']),
-			);
-		}
-
-		$data['filter_tool'] = $filterTool;
-		$data['filter_status'] = $filterStatus;
-		$data['log_total'] = $logs['total'];
-
-		$pagination = new Pagination();
-		$pagination->total = $logs['total'];
-		$pagination->page = $page;
-		$pagination->limit = $perPage;
-		$pagination->url = $this->url->link($this->route, $token . '&filter_tool=' . urlencode($filterTool) . '&filter_status=' . urlencode($filterStatus) . '&page={page}#tab-log', true);
-		$data['pagination'] = $pagination->render();
-
-		$data['action_save'] = $this->url->link($this->route . '/save', $token, true);
-		$data['action_add_key'] = $this->url->link($this->route . '/addKey', $token, true);
-		$data['action_key'] = $this->url->link($this->route . '/keyAction', $token, true);
-		$data['action_purge'] = $this->url->link($this->route . '/purgeLogs', $token, true);
-		$data['action_filter'] = $this->url->link($this->route, $token, true);
-		$data['cancel'] = $this->url->link('marketplace/extension', $token . '&type=module', true);
-		$data['user_token'] = $this->session->data['user_token'];
-		$data['can_modify'] = $this->user->hasPermission('modify', $this->route);
-
-		$data['header'] = $this->load->controller('common/header');
-		$data['column_left'] = $this->load->controller('common/column_left');
-		$data['footer'] = $this->load->controller('common/footer');
-
-		$this->response->setOutput($this->load->view($this->route, $data));
+	public function security() {
+		$this->page('security');
 	}
 
 	public function save() {
 		if (!$this->guard()) {
+			return;
+		}
+
+		$post = $this->request->post;
+		$this->saveSettings(array(
+			'module_opc_mcp_tools_status'         => !empty($post['module_opc_mcp_tools_status']) ? 1 : 0,
+			'module_opc_mcp_tools_sku_from_model' => !empty($post['module_opc_mcp_tools_sku_from_model']) ? 1 : 0,
+		));
+		$this->saved();
+	}
+
+	public function saveTools() {
+		if (!$this->guard('/tools')) {
+			return;
+		}
+
+		$enabled = isset($this->request->post['groups']) ? (array)$this->request->post['groups'] : array();
+		$this->saveSettings(array('module_opc_mcp_tools_disabled_groups' => implode(',', array_diff(array_keys(\OpcMcp\Groups::ALL), $enabled))));
+		$this->saved('/tools');
+	}
+
+	public function saveSecurity() {
+		if (!$this->guard('/security')) {
 			return;
 		}
 
@@ -126,24 +101,242 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 				$this->load->language($this->route);
 				$this->session->data['mcp_error'] = sprintf($this->language->get('error_ip'), $entry);
 
-				return $this->back();
+				return $this->back('/security');
 			}
 		}
 
-		$this->load->model('setting/setting');
-		$this->model_setting_setting->editSetting('module_opc_mcp_tools', array(
-			'module_opc_mcp_tools_status'       => !empty($post['module_opc_mcp_tools_status']) ? 1 : 0,
+		$this->saveSettings(array(
 			'module_opc_mcp_tools_url_key'      => !empty($post['module_opc_mcp_tools_url_key']) ? 1 : 0,
 			'module_opc_mcp_tools_trust_cf'     => !empty($post['module_opc_mcp_tools_trust_cf']) ? 1 : 0,
 			'module_opc_mcp_tools_ip_allowlist' => $allowlist,
 			'module_opc_mcp_tools_log_reads'    => !empty($post['module_opc_mcp_tools_log_reads']) ? 1 : 0,
 			'module_opc_mcp_tools_log_days'     => isset($post['module_opc_mcp_tools_log_days']) ? max(1, min(3650, (int)$post['module_opc_mcp_tools_log_days'])) : 90,
-			'module_opc_mcp_tools_sku_from_model' => !empty($post['module_opc_mcp_tools_sku_from_model']) ? 1 : 0,
 		));
+		$this->saved('/security');
+	}
 
+	public function checkUpdate() {
+		if (!$this->guard()) {
+			return;
+		}
+
+		try {
+			$release = $this->refreshRelease();
+			$this->session->data['mcp_success'] = version_compare($release['version'], \OpcMcp\Server::VERSION, '>') ? 'Version ' . $release['version'] . ' is available.' : 'You are running the latest version.';
+		} catch (\RuntimeException $e) {
+			$this->session->data['mcp_error'] = $e->getMessage();
+		}
+
+		$this->back();
+	}
+
+	public function update() {
+		if (!$this->guard()) {
+			return;
+		}
+
+		try {
+			$version = $this->updater()->apply($this->refreshRelease(), \OpcMcp\Server::VERSION);
+			$this->clearTemplateCache();
+			$this->session->data['mcp_success'] = 'Updated to version ' . $version . '.';
+		} catch (\RuntimeException $e) {
+			$this->session->data['mcp_error'] = $e->getMessage();
+		}
+
+		$this->back();
+	}
+
+	public function rollback() {
+		if (!$this->guard()) {
+			return;
+		}
+
+		try {
+			$version = $this->updater()->rollback();
+			$this->clearTemplateCache();
+			$this->session->data['mcp_success'] = 'Restored version ' . $version . '.';
+		} catch (\RuntimeException $e) {
+			$this->session->data['mcp_error'] = $e->getMessage();
+		}
+
+		$this->back();
+	}
+
+	private function page($page) {
+		$this->load->language($this->route);
+		$titles = array('connection' => 'Connection', 'tools' => 'Tools', 'activity' => 'Activity', 'security' => 'Security');
+		$title = 'MCP Tools: ' . $titles[$page];
+		$this->document->setTitle($title);
+		$this->load->model('extension/module/opc_mcp_tools');
+
+		$token = 'user_token=' . $this->session->data['user_token'];
+		$link = $this->url->link($this->route, $token, true);
+		$data = array('page' => $page, 'title' => $title, 'version' => \OpcMcp\Server::VERSION);
+
+		$data['breadcrumbs'] = array(
+			array('text' => $this->language->get('text_home'), 'href' => $this->url->link('common/dashboard', $token, true)),
+			array('text' => $this->language->get('text_extension'), 'href' => $this->url->link('marketplace/extension', $token . '&type=module', true)),
+			array('text' => $this->language->get('heading_title'), 'href' => $link),
+		);
+
+		foreach (array('success', 'error', 'new_key') as $flash) {
+			$data[$flash] = isset($this->session->data['mcp_' . $flash]) ? $this->session->data['mcp_' . $flash] : '';
+			unset($this->session->data['mcp_' . $flash]);
+		}
+
+		$data['tables_ok'] = $this->model_extension_module_opc_mcp_tools->tablesExist();
+		$data['can_modify'] = $this->user->hasPermission('modify', $this->route);
+
+		// Covers upgrades from 1.1.0, where install() does not run again.
+		if ($data['can_modify']) {
+			$this->registerMenu();
+		}
+
+		$settings = $this->settings();
+
+		foreach ($settings as $key => $value) {
+			$data[$key] = $value;
+		}
+
+		foreach (array('' => 'connection', '/tools' => 'tools', '/activity' => 'activity', '/security' => 'security') as $path => $name) {
+			$data['nav'][] = array('text' => $titles[$name], 'href' => $this->url->link($this->route . $path, $token, true), 'active' => $name === $page);
+		}
+
+		$catalog = defined('HTTPS_CATALOG') && HTTPS_CATALOG ? HTTPS_CATALOG : HTTP_CATALOG;
+		$data['endpoint'] = rtrim($catalog, '/') . '/index.php?route=extension/opc_mcp_tools/server';
+		$data['cancel'] = $this->url->link('marketplace/extension', $token . '&type=module', true);
+		$data['user_token'] = $this->session->data['user_token'];
+
+		foreach (array('save' => 'save', 'save_tools' => 'saveTools', 'save_security' => 'saveSecurity', 'add_key' => 'addKey', 'key' => 'keyAction', 'purge' => 'purgeLogs', 'check' => 'checkUpdate', 'update' => 'update', 'rollback' => 'rollback') as $name => $method) {
+			$data['action_' . $name] = $this->url->link($this->route . '/' . $method, $token, true);
+		}
+
+		if ($page === 'connection') {
+			$data['keys'] = $data['tables_ok'] ? $this->model_extension_module_opc_mcp_tools->listKeys() : array();
+			$data += $this->updateInfo();
+		} elseif ($page === 'tools') {
+			$disabled = explode(',', $settings['module_opc_mcp_tools_disabled_groups']);
+
+			foreach (\OpcMcp\Groups::ALL as $key => $group) {
+				$instance = new $group['class']($this->registry);
+				$tools = array();
+
+				foreach ($instance->definitions() as $def) {
+					$tools[] = array('name' => $def['name'], 'title' => $def['title'], 'write' => !empty($def['write']));
+				}
+
+				$data['groups'][] = array('key' => $key, 'label' => $group['label'], 'help' => $group['help'], 'enabled' => !in_array($key, $disabled), 'tools' => $tools);
+			}
+		} elseif ($page === 'activity') {
+			$data += $this->logData($token);
+		}
+
+		$data['header'] = $this->load->controller('common/header');
+		$data['column_left'] = $this->load->controller('common/column_left');
+		$data['footer'] = $this->load->controller('common/footer');
+
+		$this->response->setOutput($this->load->view($this->route, $data));
+	}
+
+	private function logData($token) {
+		$tool = isset($this->request->get['filter_tool']) ? (string)$this->request->get['filter_tool'] : '';
+		$status = isset($this->request->get['filter_status']) ? (string)$this->request->get['filter_status'] : '';
+		$page = isset($this->request->get['page']) ? max(1, (int)$this->request->get['page']) : 1;
+		$perPage = 50;
+
+		$logs = $this->model_extension_module_opc_mcp_tools->tablesExist() ? $this->model_extension_module_opc_mcp_tools->logs($perPage, ($page - 1) * $perPage, $tool, $status) : array('total' => 0, 'rows' => array());
+		$data = array('logs' => array(), 'filter_tool' => $tool, 'filter_status' => $status, 'log_total' => $logs['total']);
+
+		foreach ($logs['rows'] as $row) {
+			$row['arguments'] = $this->prettyJson($row['arguments']);
+			$row['before_data'] = $this->prettyJson($row['before_data']);
+			$data['logs'][] = $row;
+		}
+
+		$pagination = new Pagination();
+		$pagination->total = $logs['total'];
+		$pagination->page = $page;
+		$pagination->limit = $perPage;
+		$pagination->url = $this->url->link($this->route . '/activity', $token . '&filter_tool=' . urlencode($tool) . '&filter_status=' . urlencode($status) . '&page={page}', true);
+		$data['pagination'] = $pagination->render();
+
+		return $data;
+	}
+
+	/** Release info for the Connection page; asks GitHub at most once a day. */
+	private function updateInfo() {
+		$this->load->model('setting/setting');
+		$cache = $this->model_setting_setting->getSetting('opc_mcp_tools_update');
+		$release = !empty($cache['opc_mcp_tools_update_release']) ? json_decode($cache['opc_mcp_tools_update_release'], true) : null;
+		$checked = isset($cache['opc_mcp_tools_update_checked']) ? (int)$cache['opc_mcp_tools_update_checked'] : 0;
+
+		if ($checked < time() - 86400) {
+			try {
+				$release = $this->refreshRelease();
+			} catch (\RuntimeException $e) {
+				$this->cacheRelease($release);
+			}
+		}
+
+		$updater = $this->updater();
+		$backup = $updater->lastBackup();
+
+		return array(
+			'release'    => $release && version_compare($release['version'], \OpcMcp\Server::VERSION, '>') ? $release : null,
+			'can_update' => $updater->canVerify(),
+			'backup'     => $backup ? $backup['from'] : '',
+		);
+	}
+
+	private function refreshRelease() {
+		$release = $this->updater()->latest();
+		$this->cacheRelease($release);
+
+		return $release;
+	}
+
+	private function cacheRelease($release) {
+		$this->load->model('setting/setting');
+		$this->model_setting_setting->editSetting('opc_mcp_tools_update', array(
+			'opc_mcp_tools_update_checked' => time(),
+			'opc_mcp_tools_update_release' => $release ? json_encode($release) : '',
+		));
+	}
+
+	private function updater() {
+		return new \OpcMcp\Updater(array('admin' => DIR_APPLICATION, 'catalog' => DIR_CATALOG, 'system' => DIR_SYSTEM), DIR_STORAGE . 'opcmcp_backup');
+	}
+
+	private function clearTemplateCache() {
+		foreach (glob(DIR_CACHE . '{template/,??/}*.php', GLOB_BRACE) ?: array() as $file) {
+			@unlink($file);
+		}
+	}
+
+	private function registerMenu() {
+		$this->load->model('setting/event');
+
+		if (!$this->model_setting_event->getEventByCode('opc_mcp_tools')) {
+			$this->model_setting_event->addEvent('opc_mcp_tools', 'admin/view/common/column_left/before', $this->route . '/menu');
+		}
+	}
+
+	private function settings() {
+		$this->load->model('setting/setting');
+
+		return array_merge(self::$defaults, array_intersect_key($this->model_setting_setting->getSetting('module_opc_mcp_tools'), self::$defaults));
+	}
+
+	/** editSetting() replaces the whole group, so always write every key. */
+	private function saveSettings(array $changes) {
+		$values = array_merge($this->settings(), $changes);
+		$this->model_setting_setting->editSetting('module_opc_mcp_tools', $values);
+	}
+
+	private function saved($path = '') {
 		$this->load->language($this->route);
 		$this->session->data['mcp_success'] = $this->language->get('text_success');
-		$this->back();
+		$this->back($path);
 	}
 
 	public function addKey() {
@@ -156,7 +349,7 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 		$permission = isset($this->request->post['permission']) && $this->request->post['permission'] === 'write' ? 'write' : 'read';
 
 		$this->session->data['mcp_new_key'] = $this->model_extension_module_opc_mcp_tools->createKey($name, $permission);
-		$this->back('#tab-keys');
+		$this->back();
 	}
 
 	public function keyAction() {
@@ -184,25 +377,25 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 				break;
 		}
 
-		$this->back('#tab-keys');
+		$this->back();
 	}
 
 	public function purgeLogs() {
-		if (!$this->guard()) {
+		if (!$this->guard('/activity')) {
 			return;
 		}
 
 		$this->load->model('extension/module/opc_mcp_tools');
 		$days = isset($this->request->post['days']) ? max(1, (int)$this->request->post['days']) : 90;
 		$this->model_extension_module_opc_mcp_tools->purgeLogs($days);
-		$this->back('#tab-log');
+		$this->back('/activity');
 	}
 
-	private function guard() {
+	private function guard($path = '') {
 		if ($this->request->server['REQUEST_METHOD'] !== 'POST' || !$this->user->hasPermission('modify', $this->route)) {
 			$this->load->language($this->route);
 			$this->session->data['mcp_error'] = $this->language->get('error_permission');
-			$this->back();
+			$this->back($path);
 
 			return false;
 		}
@@ -210,8 +403,8 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 		return true;
 	}
 
-	private function back($anchor = '') {
-		$this->response->redirect($this->url->link($this->route, 'user_token=' . $this->session->data['user_token'], true) . $anchor);
+	private function back($path = '') {
+		$this->response->redirect($this->url->link($this->route . $path, 'user_token=' . $this->session->data['user_token'], true));
 	}
 
 	private function validIpRule($rule) {
