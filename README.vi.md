@@ -28,7 +28,8 @@ claude mcp add --transport http mystore "https://<shop>/index.php?route=extensio
 Module thêm mục **MCP Tools** ở menu trái (nâng cấp từ 1.1.0: mở module một lần ở Extensions > Modules để menu xuất hiện).
 
 - **Connection:** trạng thái, API key, hướng dẫn kết nối, cập nhật.
-- **Tools:** bật/tắt nhóm công cụ.
+- **Tools:** bật/tắt nhóm công cụ (nhóm **Code** mặc định tắt).
+- **Code:** duyệt modification do AI soạn, bật hoặc tắt.
 - **Activity:** nhật ký.
 - **Security:** key trong URL, danh sách IP, Cloudflare, ghi log.
 
@@ -44,8 +45,11 @@ Trang Connection hỏi GitHub bản mới tối đa một lần mỗi ngày khi 
 | Danh mục hàng | tìm và xem sản phẩm, tồn kho, danh mục | sửa sản phẩm, sửa danh mục |
 | Bán hàng | dashboard, đơn hàng, khách hàng, báo cáo doanh số, coupon | không có |
 | Nội dung | SEO URL, trang thông tin | thêm/sửa SEO URL, sửa trang thông tin |
+| Code (mặc định tắt) | liệt kê, tìm, đọc code | soạn modification OCMOD (lưu ở trạng thái tắt) |
 
-Công cụ ghi chỉ dùng được với key **Read + write**, có `dry_run` và được ghi nhật ký kèm dữ liệu trước khi sửa. Không có công cụ đổi trạng thái đơn hàng, ghi SQL tùy ý, ghi file hay sửa cấu hình.
+Công cụ ghi chỉ dùng được với key **Read + write**, có `dry_run` và được ghi nhật ký kèm dữ liệu trước khi sửa. Không có công cụ đổi trạng thái đơn hàng, ghi SQL tùy ý, ghi thẳng vào file hay sửa cấu hình.
+
+**Sửa code bằng OCMOD:** AI soạn modification, anh đọc và bật ở MCP Tools > Code, rồi bấm Refresh ở Extensions > Modifications. Muốn hoàn tác thì tắt và Refresh lại. Bước kiểm tra chỉ bắt lỗi cú pháp, không bắt lỗi logic hay mã độc, nên hãy đọc kỹ và thử trên staging trước. File code của extension bên thứ ba có thể chứa API secret, key nào cũng đọc được khi nhóm Code đang bật.
 
 **SKU và model:** mặc định đổi model không đổi SKU. Nếu shop luôn dùng model làm SKU, bật *Keep SKU equal to model* trong cài đặt module (nâng cấp từ 1.0.0 mà đang dựa vào hành vi cũ thì nhớ bật).
 
@@ -55,6 +59,7 @@ Chi tiết kỹ thuật, bảo mật, xử lý sự cố và cách chạy test: 
 
 | Phiên bản | Thay đổi |
 |---|---|
+| 1.3.0 | Nhóm Code (mặc định tắt): đọc/tìm code, soạn OCMOD chờ duyệt; trang Code. |
 | 1.2.0 | Menu MCP Tools, bật/tắt nhóm công cụ, cập nhật một nút có ký và khôi phục. |
 | 1.1.0 | "SKU = model" thành tùy chọn, mặc định tắt. Bản đầu tiên trong repo, có workflow phát hành. |
 | 1.0.0 | Bản đầu: 29 công cụ, API key, nhật ký. |

@@ -38,7 +38,8 @@ Auth sources, checked in this order: `Authorization: Bearer`, `X-MCP-Key` header
 The module adds **MCP Tools** to the left menu (upgrading from 1.1.0: open the module once from Extensions > Modules to add it).
 
 - **Connection:** status, API keys, client setup, updates.
-- **Tools:** switch tool groups (System, Catalog, Sales, Content) on or off.
+- **Tools:** switch tool groups (System, Catalog, Sales, Content, Code) on or off. **Code is off until you switch it on.**
+- **Code:** review the OCMOD modifications the AI drafted, then enable or disable them.
 - **Activity:** audit log.
 - **Security:** key in URL, IP allow list, Cloudflare client IP, logging.
 
@@ -48,7 +49,7 @@ The Connection page asks GitHub for a newer release at most once a day, when the
 
 A release is installed only if its zip is signed with the project key, contains only this module's files and is newer than the installed version. Replaced files are copied to `storage/opcmcp_backup/` first; **Restore** puts them back. If PHP cannot write the files, or the server lacks the `openssl` or `zip` extension, upload the release zip with the Extension Installer.
 
-## Tools (v1.2.0)
+## Tools (v1.3.0)
 
 Read-only tools are available to every key. Write tools are listed and allowed **only for keys with the "Read + write" permission**.
 
@@ -58,13 +59,24 @@ Read-only tools are available to every key. Write tools are listed and allowed *
 | Catalog | `search_products`, `get_product`, `stock_report`, `list_categories`, `get_category` | `update_product`, `update_category` |
 | Sales | `dashboard`, `list_orders`, `get_order`, `list_order_statuses`, `search_customers`, `get_customer`, `sales_report`, `list_coupons` | none |
 | Content | `list_seo_urls`, `list_information_pages`, `get_information_page` | `upsert_seo_url`, `update_information_page` |
+| Code (opt-in) | `list_code_files`, `search_code`, `read_code_file` | `save_modification` |
+
+### Code tools and OCMOD
+
+Source files are never written. The AI reads and searches `catalog/`, `admin/` and `system/` (never `config.php`, storage or hidden files) and drafts OpenCart 3 modifications:
+
+1. `save_modification` checks the XML (`code` must start with `opcmcp_`, exact file paths, every search must match, PHP and Twig must still parse) and saves it **disabled**. `dry_run` shows the diff.
+2. You read it in **MCP Tools > Code** and enable it.
+3. You press **Refresh** in Extensions > Modifications. To undo, disable it and Refresh again.
+
+Authentication, the loader, the Modifications page and this module cannot be modified. **This is still code running on your server:** the checks catch syntax errors, not bad logic or malicious code, so read it before enabling and try it on staging first. Source files of third-party extensions may contain API secrets, which any key can read while the group is on.
 
 All write tools accept `dry_run: true`. Every write, error and denied call goes to the audit log together with a **before** snapshot of the changed rows. The log is in Admin → OPC MCP Tools → Audit log. Reads are logged only if "Log read tools" is on.
 
 ### Deliberately NOT included
 
 - **Order status changes.** Stores often hook their own logic (emails, stock, external sync) into order history, so duplicating it here is unsafe. Change order status in Admin.
-- **Arbitrary write SQL and file writes.** These are out of scope for a live store.
+- **Arbitrary write SQL and direct file writes.** Code changes go through reviewed OCMOD only.
 - **Settings writes.**
 
 ## Behaviour notes (important for future changes)
@@ -118,7 +130,8 @@ curl -i -X POST "https://<store>/index.php?route=extension/opc_mcp_tools/server"
 catalog/controller/extension/opc_mcp_tools/server.php   HTTP entry: status/IP/auth checks, runs OpcMcp\Server, keeps notices out of JSON
 system/library/opcmcp/server.php                  JSON-RPC + MCP methods (initialize, ping, tools/list, tools/call), logging hook
 system/library/opcmcp/toolregistry.php            collects tool definitions, validates args, dispatches
-system/library/opcmcp/tools/{base,system,catalog,sales,content}.php   tool groups (Base = DB/text/validation helpers)
+system/library/opcmcp/tools/{base,system,catalog,sales,content,code}.php   tool groups (Base = DB/text/validation helpers)
+system/library/opcmcp/ocmod.php, codefiles.php     OCMOD preview/validation, safe source access
 system/library/opcmcp/sqlguard.php                read-only SQL validator for run_select_query
 system/library/opcmcp/keystore.php                key hashing/auth + audit log tables (shared by admin and catalog)
 system/library/opcmcp/schema.php, toolexception.php
@@ -133,8 +146,9 @@ Classes load through OpenCart's `library()` autoloader (`OpcMcp\Tools\Catalog` �
 `tests/run_tests.sh` drops and rebuilds a throwaway database from `fixtures/schema.sql` (stock OpenCart 3.0.3.9 table definitions) and `fixtures/data.sql` (fictional rows), then runs:
 
 - `updater_test.php`: signature, package contents, backup and restore (8 checks).
-- `admin_test.php`: install/uninstall, menu, settings pages, keys and permissions (22 checks).
-- `endpoint_test.php`: auth, protocol, every tool, SQL guard, write tools, audit log, IP allow list (146 checks).
+- `code_test.php`: source path rules and OCMOD preview.
+- `admin_test.php`: install/uninstall, menu, settings pages, keys and permissions (27 checks).
+- `endpoint_test.php`: auth, protocol, every tool, SQL guard, write tools, audit log, IP allow list (162 checks).
 
 It needs `OC_ROOT` (an OpenCart 3 root, for `system/engine` and `system/library`) and a MySQL/MariaDB user that can create the test database. **Never point it at production.**
 
@@ -152,6 +166,7 @@ OC_ROOT=/path/to/opencart-3 MCP_DB_USER=root MCP_DB_PASS=secret bash tests/run_t
 
 | Version | Changes |
 |---|---|
+| 1.3.0 | Code tool group (opt-in): read/search source, draft OCMOD modifications saved disabled for review; Code page. |
 | 1.2.0 | MCP Tools menu (Connection, Tools, Activity, Security), tool group switches, one-click signed updates with restore. |
 | 1.1.0 | "SKU = model" is now an option, off by default. First repository version and release workflow. |
 | 1.0.0 | First version: 29 tools, API keys, audit log. |

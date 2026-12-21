@@ -11,6 +11,7 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 		'module_opc_mcp_tools_log_days'        => 90,
 		'module_opc_mcp_tools_sku_from_model'  => 0,
 		'module_opc_mcp_tools_disabled_groups' => '',
+		'module_opc_mcp_tools_optin_groups'    => '',
 	);
 
 	public function install() {
@@ -41,7 +42,7 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 		$token = 'user_token=' . $this->session->data['user_token'];
 		$children = array();
 
-		foreach (array('' => 'Connection', '/tools' => 'Tools', '/activity' => 'Activity', '/security' => 'Security') as $path => $name) {
+		foreach (array('' => 'Connection', '/tools' => 'Tools', '/code' => 'Code', '/activity' => 'Activity', '/security' => 'Security') as $path => $name) {
 			$children[] = array('name' => $name, 'href' => $this->url->link($this->route . $path, $token, true), 'children' => array());
 		}
 
@@ -55,6 +56,34 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 
 	public function tools() {
 		$this->page('tools');
+	}
+
+	public function code() {
+		$this->page('code');
+	}
+
+	/** Enable or disable a modification drafted through MCP. */
+	public function modification() {
+		if (!$this->guard('/code')) {
+			return;
+		}
+
+		$post = $this->request->post;
+		$this->load->model('extension/module/opc_mcp_tools');
+		$enable = isset($post['modification_action']) && $post['modification_action'] === 'enable';
+		$done = $this->model_extension_module_opc_mcp_tools->setModificationStatus(
+			isset($post['modification_id']) ? (int)$post['modification_id'] : 0,
+			$enable,
+			isset($post['checksum']) ? (string)$post['checksum'] : ''
+		);
+
+		if ($done) {
+			$this->session->data['mcp_success'] = ($enable ? 'Enabled.' : 'Disabled.') . ' Now press Refresh in Extensions > Modifications to apply the change.';
+		} else {
+			$this->session->data['mcp_error'] = 'The modification changed or no longer exists. Review it again.';
+		}
+
+		$this->back('/code');
 	}
 
 	public function activity() {
@@ -84,7 +113,18 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 		}
 
 		$enabled = isset($this->request->post['groups']) ? (array)$this->request->post['groups'] : array();
-		$this->saveSettings(array('module_opc_mcp_tools_disabled_groups' => implode(',', array_diff(array_keys(\OpcMcp\Groups::ALL), $enabled))));
+		$optin = array();
+
+		foreach (\OpcMcp\Groups::ALL as $key => $group) {
+			if (!empty($group['optin']) && in_array($key, $enabled, true)) {
+				$optin[] = $key;
+			}
+		}
+
+		$this->saveSettings(array(
+			'module_opc_mcp_tools_disabled_groups' => implode(',', array_diff(array_keys(\OpcMcp\Groups::ALL), $enabled)),
+			'module_opc_mcp_tools_optin_groups'    => implode(',', $optin),
+		));
 		$this->saved('/tools');
 	}
 
@@ -164,7 +204,7 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 
 	private function page($page) {
 		$this->load->language($this->route);
-		$titles = array('connection' => 'Connection', 'tools' => 'Tools', 'activity' => 'Activity', 'security' => 'Security');
+		$titles = array('connection' => 'Connection', 'tools' => 'Tools', 'code' => 'Code', 'activity' => 'Activity', 'security' => 'Security');
 		$title = 'MCP Tools: ' . $titles[$page];
 		$this->document->setTitle($title);
 		$this->load->model('extension/module/opc_mcp_tools');
@@ -198,7 +238,7 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 			$data[$key] = $value;
 		}
 
-		foreach (array('' => 'connection', '/tools' => 'tools', '/activity' => 'activity', '/security' => 'security') as $path => $name) {
+		foreach (array('' => 'connection', '/tools' => 'tools', '/code' => 'code', '/activity' => 'activity', '/security' => 'security') as $path => $name) {
 			$data['nav'][] = array('text' => $titles[$name], 'href' => $this->url->link($this->route . $path, $token, true), 'active' => $name === $page);
 		}
 
@@ -207,7 +247,7 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 		$data['cancel'] = $this->url->link('marketplace/extension', $token . '&type=module', true);
 		$data['user_token'] = $this->session->data['user_token'];
 
-		foreach (array('save' => 'save', 'save_tools' => 'saveTools', 'save_security' => 'saveSecurity', 'add_key' => 'addKey', 'key' => 'keyAction', 'purge' => 'purgeLogs', 'check' => 'checkUpdate', 'update' => 'update', 'rollback' => 'rollback') as $name => $method) {
+		foreach (array('save' => 'save', 'save_tools' => 'saveTools', 'save_security' => 'saveSecurity', 'add_key' => 'addKey', 'key' => 'keyAction', 'purge' => 'purgeLogs', 'check' => 'checkUpdate', 'update' => 'update', 'rollback' => 'rollback', 'modification' => 'modification') as $name => $method) {
 			$data['action_' . $name] = $this->url->link($this->route . '/' . $method, $token, true);
 		}
 
@@ -215,7 +255,7 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 			$data['keys'] = $data['tables_ok'] ? $this->model_extension_module_opc_mcp_tools->listKeys() : array();
 			$data += $this->updateInfo();
 		} elseif ($page === 'tools') {
-			$disabled = explode(',', $settings['module_opc_mcp_tools_disabled_groups']);
+			$on = \OpcMcp\Groups::enabled($settings['module_opc_mcp_tools_disabled_groups'], $settings['module_opc_mcp_tools_optin_groups']);
 
 			foreach (\OpcMcp\Groups::ALL as $key => $group) {
 				$instance = new $group['class']($this->registry);
@@ -225,8 +265,14 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 					$tools[] = array('name' => $def['name'], 'title' => $def['title'], 'write' => !empty($def['write']));
 				}
 
-				$data['groups'][] = array('key' => $key, 'label' => $group['label'], 'help' => $group['help'], 'enabled' => !in_array($key, $disabled), 'tools' => $tools);
+				$data['groups'][] = array('key' => $key, 'label' => $group['label'], 'help' => $group['help'], 'enabled' => isset($on[$key]), 'tools' => $tools);
 			}
+		} elseif ($page === 'code') {
+			$on = \OpcMcp\Groups::enabled($settings['module_opc_mcp_tools_disabled_groups'], $settings['module_opc_mcp_tools_optin_groups']);
+			$data['code_on'] = isset($on['code']);
+			$data['mods'] = $this->model_extension_module_opc_mcp_tools->mcpModifications();
+			$data['modifications_url'] = $this->url->link('marketplace/modification', $token, true);
+			$data['tools_url'] = $this->url->link($this->route . '/tools', $token, true);
 		} elseif ($page === 'activity') {
 			$data += $this->logData($token);
 		}

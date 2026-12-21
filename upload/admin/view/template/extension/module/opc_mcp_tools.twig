@@ -196,6 +196,38 @@
         </form>
       </div>
     </div>
+{% elseif page == 'code' %}
+    <div class="alert alert-info">
+      Modifications drafted by the AI are always saved <strong>disabled</strong>. Read the XML, enable the ones you accept, then press <strong>Refresh</strong> in
+      <a href="{{ modifications_url }}">Extensions &gt; Modifications</a>. To undo: disable and Refresh again.
+      {% if not code_on %}<br>The <strong>Code</strong> tool group is switched off; turn it on in <a href="{{ tools_url }}">Tools</a> to let the AI read code.{% endif %}
+    </div>
+    {% for mod in mods %}
+    <div class="panel panel-default">
+      <div class="panel-heading">
+        <h3 class="panel-title">
+          {% if mod.status %}<span class="label label-success">Enabled</span>{% else %}<span class="label label-default">Disabled</span>{% endif %}
+          {{ mod.name }} <code>{{ mod.code|e }}</code>
+        </h3>
+      </div>
+      <div class="panel-body">
+        <pre style="max-height:420px;overflow:auto;white-space:pre-wrap">{{ mod.pretty|e }}</pre>
+        {% if can_modify %}
+        <form action="{{ action_modification }}" method="post">
+          <input type="hidden" name="modification_id" value="{{ mod.modification_id }}">
+          <input type="hidden" name="checksum" value="{{ mod.checksum }}">
+          {% if mod.status %}
+          <button name="modification_action" value="disable" class="btn btn-default"><i class="fa fa-pause"></i> Disable</button>
+          {% else %}
+          <button name="modification_action" value="enable" class="btn btn-warning" onclick="return confirm('This code will run on your store after Refresh. Have you read it?')"><i class="fa fa-check"></i> Enable</button>
+          {% endif %}
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <p class="text-center">No modifications drafted by the AI yet.</p>
+    {% endfor %}
 {% elseif page == 'activity' %}
     <div class="panel panel-default">
       <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-list"></i> Audit log ({{ log_total }})</h3></div>

@@ -464,5 +464,57 @@ list($code, $raw) = rpc($readKey, 'ping');
 check('module disabled -> 404', $code === 404, $raw);
 $db->query("UPDATE setting SET `value` = '1' WHERE `key` = 'module_opc_mcp_tools_status'");
 
+echo "\nCode tools\n";
+$names = function () use ($writeKey) {
+	list(, , $json) = rpc($writeKey, 'tools/list');
+	return array_column($json['result']['tools'], 'name');
+};
+check('code tools are off by default', !in_array('search_code', $names()));
+$db->query("DELETE FROM setting WHERE `key` = 'module_opc_mcp_tools_optin_groups'");
+$db->query("INSERT INTO setting SET store_id = '0', `code` = 'module_opc_mcp_tools', `key` = 'module_opc_mcp_tools_optin_groups', `value` = 'code', serialized = '0'");
+$db->query("DELETE FROM modification WHERE code LIKE 'opcmcp\\_%'");
+$on = $names();
+check('opting in adds 4 tools, names unique', count(array_intersect(array('list_code_files', 'search_code', 'read_code_file', 'save_modification'), $on)) === 4 && count($on) === count(array_unique($on)) && count($on) === 33);
+
+$r = tool($readKey, 'search_code', array('query' => 'class ControllerProductProduct', 'path' => 'catalog/controller'));
+check('search_code', !$r['isError'] && $r['data']['matches'][0]['path'] === 'catalog/controller/product/product.php', $r['text']);
+$r = tool($readKey, 'read_code_file', array('path' => 'catalog/controller/product/product.php', 'lines' => 5));
+check('read_code_file', !$r['isError'] && strpos($r['data']['content'], 'ControllerProductProduct') !== false, $r['text']);
+foreach (array('config.php', 'catalog/../config.php', 'system/storage') as $bad) {
+	$r = tool($writeKey, 'read_code_file', array('path' => $bad));
+	check('read_code_file refuses ' . $bad, $r['isError'], $r['text']);
+}
+
+$xml = function ($search, $add, $path = 'catalog/controller/product/product.php') {
+	return '<modification><name>Test <script>x</script></name><code>opcmcp_test</code><version>1</version><author>a</author>'
+		. '<file path="' . $path . '"><operation><search><![CDATA[' . $search . ']]></search><add position="after"><![CDATA[' . $add . ']]></add></operation></file></modification>';
+};
+$good = str_replace('<script>x</script>', '&lt;script&gt;x&lt;/script&gt;', $xml('public function index() {', '$mcp_test = 1;'));
+$count = function () use ($db) { return (int)$db->query("SELECT COUNT(*) AS c FROM modification WHERE code = 'opcmcp_test'")->row['c']; };
+
+$r = tool($readKey, 'save_modification', array('xml' => $good));
+check('save_modification needs a write key', $r['isError'] || $r['text'] === '', $r['raw']);
+$r = tool($writeKey, 'save_modification', array('xml' => $good, 'dry_run' => true));
+check('dry run shows the diff and writes nothing', !$r['isError'] && strpos(implode('', $r['data']['diff']), '$mcp_test = 1;') !== false && $count() === 0, $r['text']);
+$r = tool($writeKey, 'save_modification', array('xml' => $good));
+$row = $db->query("SELECT * FROM modification WHERE code = 'opcmcp_test'")->row;
+check('saved disabled, name escaped', !$r['isError'] && $row['status'] == 0 && strpos($row['name'], '<') === false, $r['text']);
+$db->query("UPDATE modification SET status = 1 WHERE code = 'opcmcp_test'");
+$r = tool($writeKey, 'save_modification', array('xml' => $good));
+check('update disables again', !$r['isError'] && $count() === 1 && (int)$db->query("SELECT status FROM modification WHERE code = 'opcmcp_test'")->row['status'] === 0, $r['text']);
+
+foreach (array(
+	'syntax error'    => $xml('public function index() {', '$x = ;'),
+	'missing search'  => $xml('no such line here', '$x = 1;'),
+	'protected file'  => $xml('public function index() {', '$x = 1;', 'admin/controller/common/login.php'),
+	'config.php'      => $xml('<?php', '$x = 1;', 'catalog/../config.php'),
+	'wildcard path'   => $xml('<?php', '$x = 1;', 'catalog/controller/product/*.php'),
+) as $label => $bad) {
+	$r = tool($writeKey, 'save_modification', array('xml' => str_replace('<script>x</script>', '', $bad)));
+	check('save_modification refuses ' . $label, $r['isError'], $r['text']);
+}
+$db->query("DELETE FROM modification WHERE code LIKE 'opcmcp\\_%'");
+$db->query("DELETE FROM setting WHERE `key` = 'module_opc_mcp_tools_optin_groups'");
+
 echo "\nResult: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

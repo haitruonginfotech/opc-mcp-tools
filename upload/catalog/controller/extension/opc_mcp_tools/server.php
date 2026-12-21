@@ -56,7 +56,7 @@ class ControllerExtensionOpcMcpToolsServer extends Controller {
 		}
 
 		$registry = $this->registry;
-		$tools = new \OpcMcp\ToolRegistry(\OpcMcp\Groups::instances($registry, $this->config->get('module_opc_mcp_tools_disabled_groups')));
+		$tools = new \OpcMcp\ToolRegistry(\OpcMcp\Groups::instances($registry, $this->config->get('module_opc_mcp_tools_disabled_groups'), $this->config->get('module_opc_mcp_tools_optin_groups')));
 
 		$context = array('key_id' => (int)$key['key_id'], 'key_name' => $key['name'], 'permission' => $key['permission'], 'ip' => $ip);
 		$logger = function (array $entry) use ($keys, $key, $ip) {

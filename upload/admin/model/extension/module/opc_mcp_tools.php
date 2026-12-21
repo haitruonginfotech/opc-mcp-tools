@@ -45,4 +45,41 @@ class ModelExtensionModuleOpcMcpTools extends Model {
 	public function purgeLogs($days) {
 		$this->store()->purgeLogs($days);
 	}
+
+	public function mcpModifications() {
+		$rows = $this->db->query("SELECT modification_id, name, code, status, xml FROM `" . DB_PREFIX . "modification` WHERE code LIKE 'opcmcp\\_%' ORDER BY date_added DESC")->rows;
+
+		foreach ($rows as &$row) {
+			$row['checksum'] = sha1($row['xml']);
+			$row['pretty'] = $this->prettyXml($row['xml']);
+		}
+
+		return $rows;
+	}
+
+	/** Indented copy for reading; the stored XML is left as it is. */
+	private function prettyXml($xml) {
+		$previous = libxml_use_internal_errors(true);
+		$dom = new DOMDocument();
+		$dom->preserveWhiteSpace = false;
+		$dom->formatOutput = true;
+		$ok = $xml !== '' && $dom->loadXML($xml, LIBXML_NONET);
+		libxml_clear_errors();
+		libxml_use_internal_errors($previous);
+
+		return $ok ? $dom->saveXML($dom->documentElement) : $xml;
+	}
+
+	/** Enabling requires the checksum of the XML that was shown, so nothing unreviewed goes live. */
+	public function setModificationStatus($modificationId, $status, $checksum) {
+		foreach ($this->mcpModifications() as $row) {
+			if ((int)$row['modification_id'] === (int)$modificationId && (!$status || hash_equals($row['checksum'], $checksum))) {
+				$this->db->query("UPDATE `" . DB_PREFIX . "modification` SET status = '" . ($status ? 1 : 0) . "' WHERE modification_id = '" . (int)$modificationId . "'");
+
+				return true;
+			}
+		}
+
+		return false;
+	}
 }

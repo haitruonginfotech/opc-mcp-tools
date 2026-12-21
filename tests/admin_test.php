@@ -125,10 +125,25 @@ check('invalid allowlist rejected', strpos($registry->get('session')->data['mcp_
 unset($registry->get('session')->data['mcp_error']);
 
 run($registry, 'saveTools', array('groups' => array('system', 'catalog', 'content')));
-check('saveTools stores disabled groups', setting($db, 'disabled_groups') === 'sales');
+check('saveTools stores disabled groups', setting($db, 'disabled_groups') === 'sales,code' && setting($db, 'optin_groups') === '');
 run($registry, 'tools');
 $groups = $registry->get('load')->viewData['groups'];
-check('tools page lists groups', count($groups) === 4 && $groups[2]['enabled'] === false && count($groups[1]['tools']) > 3);
+check('tools page lists groups', count($groups) === 5 && $groups[4]['enabled'] === false && $groups[2]['enabled'] === false && count($groups[1]['tools']) > 3);
+run($registry, 'saveTools', array('groups' => array('system', 'code')));
+check('code group is opt-in', setting($db, 'optin_groups') === 'code');
+$db->query("DELETE FROM modification WHERE code LIKE 'opcmcp\\_%'");
+$db->query("INSERT INTO modification SET extension_install_id = '0', name = 'T', code = 'opcmcp_t', author = '', version = '1', link = '', xml = '<modification/>', status = '0', date_added = NOW()");
+$modId = (int)$db->getLastId();
+run($registry, 'code');
+$mods = $registry->get('load')->viewData['mods'];
+check('code page lists drafted modifications', count($mods) === 1 && $mods[0]['checksum'] === sha1('<modification/>'));
+$status = function () use ($db, $modId) { return (int)$db->query("SELECT status FROM modification WHERE modification_id = '$modId'")->row['status']; };
+run($registry, 'modification', array('modification_id' => $modId, 'modification_action' => 'enable', 'checksum' => sha1('other')));
+check('enable refused when XML is not the one reviewed', $status() === 0);
+run($registry, 'modification', array('modification_id' => $modId, 'modification_action' => 'enable', 'checksum' => sha1('<modification/>')));
+check('enable with matching checksum', $status() === 1);
+run($registry, 'modification', array('modification_id' => $modId, 'modification_action' => 'disable'));
+check('disable', $status() === 0);
 foreach (array('activity', 'security') as $p) { run($registry, $p); check("$p page renders", $registry->get('load')->viewData['page'] === $p); }
 
 run($registry, 'addKey', array('name' => 'Claude Tina', 'permission' => 'read'));
