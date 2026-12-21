@@ -59,6 +59,7 @@ Chi tiết kỹ thuật, bảo mật, xử lý sự cố và cách chạy test: 
 
 | Phiên bản | Thay đổi |
 |---|---|
+| 1.3.2 | Giao diện quản trị rộng toàn màn hình; menu MCP Tools được tô sáng đúng. |
 | 1.3.1 | Làm lại giao diện quản trị. |
 | 1.3.0 | Nhóm Code (mặc định tắt): đọc/tìm code, soạn OCMOD chờ duyệt; trang Code. |
 | 1.2.0 | Menu MCP Tools, bật/tắt nhóm công cụ, cập nhật một nút có ký và khôi phục. |

@@ -166,6 +166,7 @@ OC_ROOT=/path/to/opencart-3 MCP_DB_USER=root MCP_DB_PASS=secret bash tests/run_t
 
 | Version | Changes |
 |---|---|
+| 1.3.2 | Admin pages use the full width; the MCP Tools menu item stays highlighted. |
 | 1.3.1 | Redesigned admin pages. |
 | 1.3.0 | Code tool group (opt-in): read/search source, draft OCMOD modifications saved disabled for review; Code page. |
 | 1.2.0 | MCP Tools menu (Connection, Tools, Activity, Security), tool group switches, one-click signed updates with restore. |
