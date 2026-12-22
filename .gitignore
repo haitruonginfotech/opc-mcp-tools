@@ -1,6 +1,7 @@
 dist/
 *.zip
-.env
+.env*
+!.env.example
 release-private.pem
 .DS_Store
 Thumbs.db
