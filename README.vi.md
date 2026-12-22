@@ -59,6 +59,7 @@ Chi tiết kỹ thuật, bảo mật, xử lý sự cố và cách chạy test: 
 
 | Phiên bản | Thay đổi |
 |---|---|
+| 1.3.3 | Check now, Update, Restore chạy nền, có biểu tượng đang tải. Ô URL rộng hơn. Cài mới thì endpoint bật sẵn (vẫn cần key). Trang Connection có tab riêng cho từng AI client (Claude web và desktop, Claude Code, Codex, ChatGPT, Cursor, VS Code, khác) với đúng các bước và key điền sẵn. |
 | 1.3.2 | Giao diện quản trị rộng toàn màn hình; menu MCP Tools được tô sáng đúng. |
 | 1.3.1 | Làm lại giao diện quản trị. |
 | 1.3.0 | Nhóm Code (mặc định tắt): đọc/tìm code, soạn OCMOD chờ duyệt; trang Code. |

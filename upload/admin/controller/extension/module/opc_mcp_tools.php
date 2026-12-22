@@ -3,7 +3,7 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 	private $route = 'extension/module/opc_mcp_tools';
 
 	private static $defaults = array(
-		'module_opc_mcp_tools_status'          => 0,
+		'module_opc_mcp_tools_status'          => 1,
 		'module_opc_mcp_tools_url_key'         => 1,
 		'module_opc_mcp_tools_trust_cf'        => 0,
 		'module_opc_mcp_tools_ip_allowlist'    => '',

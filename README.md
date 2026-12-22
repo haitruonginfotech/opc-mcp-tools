@@ -166,6 +166,7 @@ OC_ROOT=/path/to/opencart-3 MCP_DB_USER=root MCP_DB_PASS=secret bash tests/run_t
 
 | Version | Changes |
 |---|---|
+| 1.3.3 | Check now, Update and Restore run in the background with a spinner. Wider URL field. New installs start with the endpoint on (it still needs a key). Connection page has a tab per AI client (Claude web and desktop, Claude Code, Codex, ChatGPT, Cursor, VS Code, others) with the right steps and your key filled in. |
 | 1.3.2 | Admin pages use the full width; the MCP Tools menu item stays highlighted. |
 | 1.3.1 | Redesigned admin pages. |
 | 1.3.0 | Code tool group (opt-in): read/search source, draft OCMOD modifications saved disabled for review; Code page. |

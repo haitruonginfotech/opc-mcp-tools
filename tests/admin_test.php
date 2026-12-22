@@ -106,7 +106,7 @@ $db->query("DROP TABLE IF EXISTS opc_mcp_tools_key");
 $db->query("DROP TABLE IF EXISTS opc_mcp_tools_log");
 run($registry, 'install');
 check('install creates tables', (bool)$db->query("SHOW TABLES LIKE 'opc\\_mcp\\_tools\\_key'")->num_rows && (bool)$db->query("SHOW TABLES LIKE 'opc\\_mcp\\_tools\\_log'")->num_rows);
-check('install writes default settings (disabled)', $db->query("SELECT value FROM setting WHERE `key` = 'module_opc_mcp_tools_status'")->row['value'] === '0');
+check('install writes default settings (endpoint on)', $db->query("SELECT value FROM setting WHERE `key` = 'module_opc_mcp_tools_status'")->row['value'] === '1');
 
 $db->query("INSERT INTO setting SET store_id = 0, code = 'opc_mcp_tools_update', `key` = 'opc_mcp_tools_update_checked', `value` = '" . time() . "', serialized = 0");
 run($registry, 'index');

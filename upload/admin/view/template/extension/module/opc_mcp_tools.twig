@@ -40,7 +40,7 @@
 .om-foot{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 22px;background:var(--bg);border-top:1px solid var(--line)}
 .om-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:10px 32px;align-items:start;padding:17px 22px;border-top:1px solid var(--line)}
 .om-head+.om-row,.om-card>form>.om-row:first-child{border-top:0}
-.om-row.is-wide{grid-template-columns:minmax(0,1fr) minmax(0,400px)}
+.om-row.is-wide{grid-template-columns:minmax(200px,1fr) minmax(0,2fr)}
 .om-row h3{font-size:14px;font-weight:600;margin-bottom:3px}
 .om-row p{color:var(--muted);max-width:640px}
 .om .om-input{width:100%;min-height:38px;padding:6px 12px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink);box-shadow:none}
@@ -88,6 +88,24 @@
 .om summary{display:list-item;cursor:pointer;color:var(--acc);font-weight:600;border-radius:4px}
 .om details pre{margin-top:8px;min-width:260px}
 .om .pagination{margin:0}
+.om-clients{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.om .om-client{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:6px 14px;border:1px solid var(--line2);border-radius:99px;background:#fff;color:var(--ink);font-weight:600;cursor:pointer}
+.om .om-client:hover{border-color:#9ca3af}
+.om .om-client:focus-visible{outline:0;box-shadow:var(--ring)}
+.om .om-client.is-active{border-color:var(--acc);background:var(--soft);color:var(--acc2)}
+.om-how{margin:0;padding:0;list-style:none;counter-reset:h}
+.om-how>li{position:relative;margin:0;padding:0 0 18px 40px;counter-increment:h}
+.om-how>li:before{content:counter(h);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--soft);color:var(--acc2);font-weight:700;font-size:12.5px}
+.om-how>li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:32px;bottom:6px;width:1px;background:var(--line)}
+.om-how h3{font-size:14px;font-weight:600;margin:3px 0 6px}
+.om-how p{margin:0 0 8px}
+.om-block{margin:8px 0 4px;border-radius:10px;background:#0b1220;overflow:hidden}
+.om-block-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px 6px 14px;background:#111a2e;color:#9ca3af;font-size:12px}
+.om-block pre{border-radius:0;max-height:340px;margin:0;background:transparent}
+.om-block .om-btn{background:transparent;color:#e5e7eb;border-color:#374151}
+.om-block .om-btn:hover{background:#1f2937;color:#fff;border-color:#4b5563}
+.om-block-bar .om-btn{min-height:28px;padding:2px 10px;font-size:12px}
+.om-hint{margin:6px 0 0;color:var(--muted)}
 @media (max-width:767px){.om{padding:12px 0}.om-row,.om-row.is-wide,.om-two,.om-steps{grid-template-columns:minmax(0,1fr)}.om-head,.om-body,.om-row,.om-foot{padding-left:16px;padding-right:16px}}
 @media (prefers-reduced-motion:reduce){.om *{transition:none!important}}
 </style>
@@ -132,12 +150,8 @@
 
     <section class="om-card">
       <form action="{{ action_save }}" method="post">
-          <div class="om-row is-wide">
-            <div><h3>Endpoint URL</h3><p>The address AI clients connect to.</p></div>
-            <div><div class="om-copy"><input type="text" class="om-input" readonly aria-label="Endpoint URL" value="{{ endpoint|e }}" onclick="this.select()"><button type="button" class="om-btn" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div></div>
-          </div>
           <div class="om-row">
-            <div><h3>Endpoint</h3><p>When off, the address above returns 404.</p></div>
+            <div><h3>Endpoint</h3><p>When off, the connection address returns 404 and AI clients cannot connect.</p></div>
             <div><label class="om-switch" aria-label="Endpoint on"><input type="checkbox" name="module_opc_mcp_tools_status" value="1" {% if module_opc_mcp_tools_status %}checked{% endif %}><span></span></label></div>
           </div>
           <div class="om-row">
@@ -190,26 +204,50 @@
       {% endif %}
     </section>
 
-    <section class="om-card">
-      <div class="om-head"><h2>How to connect</h2></div>
-      <div class="om-body om-two">
-        <div>
-          <h3>Claude (web or desktop app)</h3>
-          <ol>
-            <li>Create a key above.</li>
-            <li>In Claude, open Settings &rarr; Connectors &rarr; Add custom connector.</li>
-            <li>Use your store name, and this URL: <code>{{ endpoint|e }}&amp;key=YOUR_KEY</code></li>
-            <li>Leave the OAuth fields empty.</li>
-          </ol>
-        </div>
-        <div>
-          <h3>Claude Code and other MCP clients</h3>
-          <pre>claude mcp add --transport http opencart "{{ endpoint|e }}" --header "Authorization: Bearer YOUR_KEY"</pre>
-          <ul class="om-list" style="margin-top:12px">
-            <li>If Cloudflare blocks requests, add a WAF skip rule for URLs containing <code>route=extension/opc_mcp_tools/server</code>.</li>
-            <li>Maintenance mode blocks the endpoint.</li>
-          </ul>
-        </div>
+    <section class="om-card" id="om-connect">
+      <div class="om-head"><div><h2>Connect your AI client</h2><p>Pick the app you will connect from. Each tab shows the right method and fills in your key once you create one.</p></div></div>
+      <div class="om-body">
+        {% set base = endpoint|e %}
+        {% set k = new_key ? new_key|e : 'YOUR_KEY' %}
+        {% if endpoint matches '~^http://|://(localhost|127\\.|[^/]+\\.(local|test|localhost)(:|/))~' %}
+        <div class="om-note is-warn"><i class="fa fa-exclamation-triangle"></i><div>This address is not reachable from the internet. Cloud apps (Claude web, ChatGPT) cannot use it. Use Claude Code, Codex, Cursor, VS Code or the local bridge, or put the store behind public HTTPS.</div></div>
+        {% endif %}
+        <div class="om-clients" role="tablist" aria-label="AI clients"><button type="button" role="tab" class="om-client is-active" data-om-client="claude" aria-selected="true"><i class="fa fa-comment-o"></i>Claude web &amp; desktop</button><button type="button" role="tab" class="om-client" data-om-client="bridge" aria-selected="false"><i class="fa fa-exchange"></i>Claude Desktop (local)</button><button type="button" role="tab" class="om-client" data-om-client="code" aria-selected="false"><i class="fa fa-terminal"></i>Claude Code</button><button type="button" role="tab" class="om-client" data-om-client="codex" aria-selected="false"><i class="fa fa-terminal"></i>Codex</button><button type="button" role="tab" class="om-client" data-om-client="chatgpt" aria-selected="false"><i class="fa fa-comments-o"></i>ChatGPT</button><button type="button" role="tab" class="om-client" data-om-client="cursor" aria-selected="false"><i class="fa fa-mouse-pointer"></i>Cursor</button><button type="button" role="tab" class="om-client" data-om-client="vscode" aria-selected="false"><i class="fa fa-code"></i>VS Code</button><button type="button" role="tab" class="om-client" data-om-client="other" aria-selected="false"><i class="fa fa-plug"></i>Other</button></div>
+        <div role="tabpanel" data-om-panel="claude">
+        <ol class="om-how"><li><h3>Create a key</h3><p>Use <strong>Create key</strong> above, starting with <strong>Read only</strong>. The key is shown once, and the field <em>Connector URL for Claude</em> already contains it.</p></li><li><h3>Add a custom connector</h3><p>In Claude (claude.ai or the desktop app) open <em>Settings &rarr; Connectors &rarr; Add custom connector</em>. Use your store name, paste this URL, leave the OAuth fields empty, and click <em>Add</em>.</p><div class="om-block"><div class="om-block-bar"><span>Connector URL</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>{{ base }}&amp;key={{ k }}</pre></div></li></ol><p class="om-hint">The same connector works on claude.ai and in the desktop app. Claude connectors cannot send headers, so the key stays inside the URL: treat that URL like a password.</p></div><div role="tabpanel" data-om-panel="bridge" hidden>
+        <ol class="om-how"><li><h3>Install Node.js</h3><p>The bridge runs through <code>npx</code>. Skip this if <code>node -v</code> already works.</p></li><li><h3>Edit the Claude Desktop config</h3><p>Open <em>Settings &rarr; Developer &rarr; Edit Config</em>, add this server and restart Claude. Use this for local stores that Claude web cannot reach.</p><div class="om-block"><div class="om-block-bar"><span>claude_desktop_config.json</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>{
+  "mcpServers": {
+    "opencart": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "{{ base }}", "--header", "Authorization:${OPC_AUTH}"],
+      "env": { "OPC_AUTH": "Bearer {{ k }}" }
+    }
+  }
+}</pre></div></li></ol></div><div role="tabpanel" data-om-panel="code" hidden>
+        <ol class="om-how"><li><h3>Add the server</h3><p>Run this in a terminal. The key travels in a header, not in the URL.</p><div class="om-block"><div class="om-block-bar"><span>Terminal</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>claude mcp add --transport http opencart "{{ base }}" --header "Authorization: Bearer {{ k }}"</pre></div></li><li><h3>Check it</h3><p>Start <code>claude</code> and run <code>/mcp</code>. The server should show as connected.</p></li></ol></div><div role="tabpanel" data-om-panel="codex" hidden>
+        <ol class="om-how"><li><h3>Store the key in an environment variable</h3><p>Codex reads the key from the variable, so it never sits in the config file. Open a new terminal afterwards.</p><div class="om-block"><div class="om-block-bar"><span>Windows PowerShell</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>setx OPC_MCP_KEY "{{ k }}"</pre></div><div class="om-block"><div class="om-block-bar"><span>macOS / Linux</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>export OPC_MCP_KEY="{{ k }}"</pre></div></li><li><h3>Add the server</h3><p>This writes to <code>~/.codex/config.toml</code>, shared by Codex CLI, the Codex IDE extension and the ChatGPT desktop app.</p><div class="om-block"><div class="om-block-bar"><span>Terminal</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>codex mcp add opencart --url "{{ base }}" --bearer-token-env-var OPC_MCP_KEY</pre></div></li><li><h3>Or edit config.toml yourself</h3><p>Add the same server by hand.</p><div class="om-block"><div class="om-block-bar"><span>config.toml</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>[mcp_servers.opencart]
+url = "{{ base }}"
+bearer_token_env_var = "OPC_MCP_KEY"</pre></div></li></ol></div><div role="tabpanel" data-om-panel="chatgpt" hidden>
+        <ol class="om-how"><li><h3>Turn on developer mode</h3><p>In ChatGPT open <em>Settings &rarr; Apps &rarr; Advanced settings</em> and enable <em>Developer mode</em>. On Business, Enterprise and Edu plans a workspace admin must allow it first.</p></li><li><h3>Create the app</h3><p>Choose <em>Create</em>, enter a name and paste this URL. Set authentication to <strong>No authentication</strong>, then save.</p><div class="om-block"><div class="om-block-bar"><span>MCP server URL</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>{{ base }}&amp;key={{ k }}</pre></div></li></ol><p class="om-hint">ChatGPT supports only OAuth or no authentication, and this module uses keys, so the key stays in the URL. Use a <strong>Read only</strong> key, and replace it if the URL is ever shared. Write tools depend on your ChatGPT plan.</p></div><div role="tabpanel" data-om-panel="cursor" hidden>
+        <ol class="om-how"><li><h3>Add to <code>~/.cursor/mcp.json</code></h3><p>Create the file if it does not exist, then open <em>Settings &rarr; MCP</em> to check the server is on.</p><div class="om-block"><div class="om-block-bar"><span>mcp.json</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>{
+  "mcpServers": {
+    "opencart": {
+      "url": "{{ base }}",
+      "headers": { "Authorization": "Bearer {{ k }}" }
+    }
+  }
+}</pre></div></li></ol></div><div role="tabpanel" data-om-panel="vscode" hidden>
+        <ol class="om-how"><li><h3>Add to <code>.vscode/mcp.json</code></h3><p>Start the server from the file, or run <em>MCP: List Servers</em>.</p><div class="om-block"><div class="om-block-bar"><span>mcp.json</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>{
+  "servers": {
+    "opencart": {
+      "type": "http",
+      "url": "{{ base }}",
+      "headers": { "Authorization": "Bearer {{ k }}" }
+    }
+  }
+}</pre></div></li></ol></div><div role="tabpanel" data-om-panel="other" hidden>
+        <ol class="om-how"><li><h3>Header or URL</h3><p>Any client that supports Streamable HTTP can connect. Prefer a header; use the URL form only when the client cannot send headers.</p><div class="om-block"><div class="om-block-bar"><span>Header</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>POST {{ base }}
+Authorization: Bearer {{ k }}</pre></div><div class="om-block"><div class="om-block-bar"><span>URL with key</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>{{ base }}&amp;key={{ k }}</pre></div></li><li><h3>Client that only runs local commands</h3><p>Bridge it with <code>mcp-remote</code> (needs Node.js).</p><div class="om-block"><div class="om-block-bar"><span>Command</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>npx -y mcp-remote "{{ base }}" --header "Authorization: Bearer {{ k }}"</pre></div></li></ol></div>
       </div>
     </section>
 
@@ -224,9 +262,9 @@
       {% endif %}
       {% if can_modify %}
       <div class="om-foot">
-        {% if backup %}<form action="{{ action_rollback }}" method="post" onsubmit="return confirm('Restore the previous version?')"><button type="submit" class="om-btn"><i class="fa fa-undo"></i> Restore {{ backup|e }}</button></form>{% endif %}
-        <form action="{{ action_check }}" method="post"><button type="submit" class="om-btn"><i class="fa fa-refresh"></i> Check now</button></form>
-        {% if release and can_update %}<form action="{{ action_update }}" method="post" onsubmit="return confirm('Update the module now?')"><button type="submit" class="om-btn is-primary"><i class="fa fa-download"></i> Update to {{ release.version|e }}</button></form>{% endif %}
+        {% if backup %}<form action="{{ action_rollback }}" method="post" data-om-ajax onsubmit="return confirm('Restore the previous version?')"><button type="submit" class="om-btn"><i class="fa fa-undo"></i> Restore {{ backup|e }}</button></form>{% endif %}
+        <form action="{{ action_check }}" method="post" data-om-ajax><button type="submit" class="om-btn"><i class="fa fa-refresh"></i> Check now</button></form>
+        {% if release and can_update %}<form action="{{ action_update }}" method="post" data-om-ajax onsubmit="return confirm('Update the module now?')"><button type="submit" class="om-btn is-primary"><i class="fa fa-download"></i> Update to {{ release.version|e }}</button></form>{% endif %}
       </div>
       {% endif %}
     </section>
@@ -381,27 +419,98 @@ $(function () {
   sessionStorage.setItem('menu', current.attr('href'));
 });
 
-(function () {
-  var buttons = document.querySelectorAll('.om [data-om-copy]');
-  Array.prototype.forEach.call(buttons, function (button) {
-    button.addEventListener('click', function () {
-      var input = button.parentNode.querySelector('input');
-      var label = button.querySelector('span');
-      var done = function () {
-        label.textContent = 'Copied';
-        setTimeout(function () { label.textContent = 'Copy'; }, 1600);
-      };
-      var fallback = function () {
-        input.select();
-        if (document.execCommand('copy')) { done(); }
-      };
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(input.value).then(done, fallback);
-      } else {
-        fallback();
-      }
+/* Forms marked data-om-ajax post in the background, then the page body is swapped for the fresh one. */
+document.addEventListener('submit', function (event) {
+  var form = event.target;
+
+  if (!form.hasAttribute || !form.hasAttribute('data-om-ajax') || event.defaultPrevented || !window.fetch || !window.DOMParser) {
+    return;
+  }
+
+  event.preventDefault();
+
+  var button = event.submitter || form.querySelector('button[type=submit], button:not([type])');
+  var icon = button ? button.querySelector('i.fa') : null;
+  var oldClass = icon ? icon.className : '';
+  var busy = function (on) {
+    if (!button) { return; }
+    button.disabled = on;
+    if (icon) { icon.className = on ? 'fa fa-spinner fa-spin' : oldClass; }
+  };
+
+  busy(true);
+
+  fetch(form.action, {method: 'POST', body: new FormData(form), credentials: 'same-origin'})
+    .then(function (response) { return response.text(); })
+    .then(function (html) {
+      var next = new DOMParser().parseFromString(html, 'text/html').querySelector('.om');
+      var current = document.querySelector('.om');
+
+      if (!next || !current) { throw new Error('unexpected response'); }
+
+      current.innerHTML = next.innerHTML;
+
+      var note = current.querySelector('.om-note');
+
+      if (note && note.scrollIntoView) { note.scrollIntoView({behavior: 'smooth', block: 'center'}); }
+    })
+    .catch(function () {
+      busy(false);
+      form.removeAttribute('data-om-ajax');
+      form.submit();
     });
-  });
-})();
+});
+
+document.addEventListener('click', function (event) {
+  var tab = event.target.closest ? event.target.closest('[data-om-client]') : null;
+
+  if (tab) {
+    var root = tab.closest('.om-body');
+
+    Array.prototype.forEach.call(root.querySelectorAll('[data-om-client]'), function (item) {
+      var on = item === tab;
+
+      item.classList.toggle('is-active', on);
+      item.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-om-panel]'), function (panel) {
+      panel.hidden = panel.getAttribute('data-om-panel') !== tab.getAttribute('data-om-client');
+    });
+
+    return;
+  }
+
+  var button = event.target.closest ? event.target.closest('[data-om-copy]') : null;
+
+  if (!button) {
+    return;
+  }
+
+  var holder = button.closest('.om-copy, .om-block');
+  var source = holder.querySelector('input, pre');
+  var text = source.tagName === 'INPUT' ? source.value : source.textContent;
+  var label = button.querySelector('span');
+  var done = function () {
+    label.textContent = 'Copied';
+    setTimeout(function () { label.textContent = 'Copy'; }, 1600);
+  };
+  var fallback = function () {
+    var area = document.createElement('textarea');
+
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+
+    if (document.execCommand('copy')) { done(); }
+
+    document.body.removeChild(area);
+  };
+
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else {
+    fallback();
+  }
+});
 </script>
 {{ footer }}
