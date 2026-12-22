@@ -120,6 +120,17 @@
 .om-block .om-btn:hover{background:#1f2937;color:#fff;border-color:#4b5563}
 .om-block-bar .om-btn{min-height:28px;padding:2px 10px;font-size:12px}
 .om-hint{margin:6px 0 0;color:var(--muted)}
+.om-sub{padding:12px 22px;border-top:1px solid var(--line);font-weight:600;color:var(--text);background:#f8fafb}
+.om-rels{list-style:none;margin:0;padding:0}
+.om-rel{display:grid;grid-template-columns:minmax(0,1fr) auto 132px;gap:12px;align-items:center;padding:12px 22px;border-top:1px solid var(--line)}
+.om-rel.is-cur{background:rgba(20,160,140,.06)}
+.om-rel-d{color:var(--muted)}.om-rel-a{text-align:right}
+.om-log-item{padding:16px 22px;border-top:1px solid var(--line)}
+.om-log-h{display:flex;gap:10px;align-items:center;margin-bottom:8px}.om-log-h strong{font-size:16px}.om-log-h span:not(.om-tag){color:var(--muted)}
+.om-notes{margin:0;padding:0 0 0 18px;color:var(--text)}
+.om-notes li{margin:0 0 4px}
+.om-row.is-rel{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr) 132px}
+.om-act{display:flex;align-items:flex-start;justify-content:flex-end}
 .om-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .om-stat{padding:14px 16px;border-radius:14px;background:#fff;border:1px solid var(--line)}
 .om-stat b{display:block;font-size:22px;line-height:1.25;color:var(--ink)}
@@ -129,7 +140,7 @@
 .om-find:first-child{border-top:0}
 .om-find code{font-weight:600}
 .om-find p{margin:2px 0 0;color:var(--muted);word-break:break-word}
-@media (max-width:767px){.om{padding:12px 0}.om-row,.om-row.is-wide,.om-two,.om-steps{grid-template-columns:minmax(0,1fr)}.om-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.om-find{grid-template-columns:minmax(0,1fr)}.om-head,.om-body,.om-row,.om-foot{padding-left:16px;padding-right:16px}}
+@media (max-width:767px){.om-rel{grid-template-columns:minmax(0,1fr) auto}.om-rel-d{display:none}.om{padding:12px 0}.om-row,.om-row.is-wide,.om-two,.om-steps{grid-template-columns:minmax(0,1fr)}.om-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.om-find{grid-template-columns:minmax(0,1fr)}.om-head,.om-body,.om-row,.om-foot{padding-left:16px;padding-right:16px}}
 @media (prefers-reduced-motion:reduce){.om *{transition:none!important}}
 </style>
   <div class="container-fluid">
@@ -606,35 +617,47 @@ sha256 after:  {{ row.new_sha256|e }}</pre>
 
 {% elseif page == 'updates' %}
     <section class="om-card">
-      <div class="om-head"><div><h2>Updates</h2><p>Installed version {{ version|e }}</p></div>
-        {% if release %}<span class="om-tag is-warn">{{ release.version|e }} available</span>{% endif %}</div>
-      {% if release or not can_update %}
-      <div class="om-body">
-        {% if release %}<p><a href="{{ release.url|e }}" target="_blank" rel="noopener">Release notes</a></p>{% if release.notes %}<pre style="margin-top:8px;max-height:200px">{{ release.notes|e }}</pre>{% endif %}{% endif %}
-        {% if not can_update %}<p>One-click update is not available on this server. Upload the release zip with the Extension Installer.</p>{% endif %}
-      </div>
-      {% endif %}
+      <div class="om-head"><div><h2>Version</h2><p>Installed version {{ version|e }}</p></div>
+        {% if release %}<span class="om-tag is-warn">{{ release.version|e }} available</span>{% else %}<span class="om-tag is-ok">Up to date</span>{% endif %}</div>
+      {% if not can_update %}<div class="om-body"><p>One-click update is not available on this server. Upload the release zip with the Extension Installer.</p></div>{% endif %}
       {% if can_modify %}
       <div class="om-foot">
-        {% if backup %}<form action="{{ action_rollback }}" method="post" data-om-ajax onsubmit="return confirm('Restore the previous version?')"><button type="submit" class="om-btn"><i class="fa fa-undo"></i> Restore {{ backup|e }}</button></form>{% endif %}
         <form action="{{ action_check }}" method="post" data-om-ajax><button type="submit" class="om-btn"><i class="fa fa-refresh"></i> Check now</button></form>
         {% if release and can_update %}<form action="{{ action_update }}" method="post" data-om-ajax onsubmit="return confirm('Update the module now?')"><button type="submit" class="om-btn is-primary"><i class="fa fa-download"></i> Update to {{ release.version|e }}</button></form>{% endif %}
       </div>
       {% endif %}
+      <div class="om-sub">Releases</div>
+      {% if history %}
+      <ul class="om-rels">
+        {% for item in history %}
+        <li class="om-rel{% if item.version == version %} is-cur{% endif %}">
+          <div class="om-rel-v"><strong>{{ item.version|e }}</strong>{% if item.version == version %} <span class="om-tag is-ok">Installed</span>{% elseif release and item.version == release.version %} <span class="om-tag is-warn">Latest</span>{% endif %}</div>
+          <div class="om-rel-d">{{ item.date|e }}</div>
+          <div class="om-rel-a">{% if can_modify and can_update and item.version != version %}
+            <form action="{{ action_install_release }}" method="post" data-om-ajax onsubmit="return confirm('{% if item.older %}Roll back to {{ item.version|e }}?{% else %}Install {{ item.version|e }}?{% endif %}')"><input type="hidden" name="version" value="{{ item.version|e }}"><button type="submit" class="om-btn{% if not item.older %} is-primary{% endif %}"><i class="fa {% if item.older %}fa-undo{% else %}fa-download{% endif %}"></i> {% if item.older %}Rollback{% else %}Install{% endif %}</button></form>
+          {% endif %}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="om-hint" style="padding:0 22px 16px">Rollback installs that version. Packages are signature checked and replaced files are backed up first.</p>
+      {% else %}
+      <div class="om-empty"><i class="fa fa-list-alt"></i><p>No releases yet. Press Check now to load them.</p></div>
+      {% endif %}
     </section>
 
     <section class="om-card">
-      <div class="om-head"><div><h2>Changelog</h2><p>Recent releases from GitHub. Press Check now to refresh.</p></div></div>
+      <div class="om-head"><div><h2>Changelog</h2><p>What changed in each version.</p></div></div>
       {% if history %}
-      {% for item in history %}
-      <div class="om-row">
-        <div><h3>{{ item.version|e }}</h3><p>{{ item.date|e }}</p>
-          <p style="margin-top:8px">{% if item.version == version %}<span class="om-tag is-ok">Installed</span>{% elseif release and item.version == release.version %}<span class="om-tag is-warn">Available</span>{% endif %}</p></div>
-        <div>{% if item.notes %}<pre style="max-height:220px;white-space:pre-wrap">{{ item.notes|e }}</pre>{% else %}<p class="text-muted">No notes.</p>{% endif %}<p style="margin-top:8px"><a href="{{ item.url|e }}" target="_blank" rel="noopener">View on GitHub</a></p></div>
+      <div class="om-log">
+        {% for item in history %}
+        <div class="om-log-item">
+          <div class="om-log-h"><strong>{{ item.version|e }}</strong><span>{{ item.date|e }}</span>{% if item.version == version %}<span class="om-tag is-ok">Installed</span>{% endif %}</div>
+          {% if item.notes %}<ul class="om-notes">{% for line in item.notes|split("\n") %}<li>{{ line|slice(2)|e }}</li>{% endfor %}</ul>{% else %}<p class="om-hint">No notes for this version.</p>{% endif %}
+        </div>
+        {% endfor %}
       </div>
-      {% endfor %}
       {% else %}
-      <div class="om-empty"><i class="fa fa-list-alt"></i><p>No changelog yet. Press Check now to load it.</p></div>
+      <div class="om-empty"><i class="fa fa-file-text-o"></i><p>No changelog loaded. Press Check now.</p></div>
       {% endif %}
     </section>
 

@@ -78,7 +78,7 @@ Module thêm mục **MCP Tools** ở menu trái (nâng cấp từ 1.1.0: mở mo
 - **Activity:** nhật ký request của endpoint MCP.
 - **Audit:** ai đã làm gì (admin, database, file), xem phần [Audit](#audit-ai-đã-làm-gì).
 - **Security:** key trong URL, danh sách IP, Cloudflare, ghi log.
-- **Updates:** phiên bản hiện tại và mới nhất, changelog, cập nhật và khôi phục.
+- **Updates:** phiên bản hiện tại và mới nhất, danh sách các bản phát hành với ghi chú lấy từ `CHANGELOG.md`, và nút cài hoặc quay lại bất kỳ phiên bản nào.
 
 ## Cập nhật
 
@@ -119,6 +119,7 @@ Chi tiết kỹ thuật, bảo mật, xử lý sự cố và cách chạy test: 
 
 | Phiên bản | Thay đổi |
 |---|---|
+| 1.4.2 | Trang Updates: mục Version có danh sách release và nút Rollback về bất kỳ phiên bản nào, mục Changelog đọc từ `CHANGELOG.md`. Banner mới. |
 | 1.4.1 | File monitor: nút Copy, trạng thái cron kèm cảnh báo khi chưa cài hoặc đã ngừng, nhận diện panel hosting (cPanel, hPanel, Plesk, DirectAdmin) với đường dẫn PHP đúng. Banner và ảnh chụp mới cho README. |
 | 1.4.0 | Audit: hook thao tác admin, trigger database gắn nhãn MCP key, kiểm tra toàn vẹn, file monitor chạy cron, nhóm công cụ Audit chỉ đọc (tùy chọn). |
 | 1.3.3 | Check now, Update, Restore chạy nền, có biểu tượng đang tải. Ô URL rộng hơn. Cài mới thì endpoint bật sẵn (vẫn cần key). |

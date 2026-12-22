@@ -2,9 +2,11 @@
 
 Newest first. The admin page **MCP Tools → Updates** reads this file from the repository, so keep the heading format `## x.y.z - YYYY-MM-DD` and use `-` bullets.
 
-## Unreleased
+## 1.4.2 - 2026-12-22
 - Updates: a Releases list where you can install any version, including an older one to roll back. The single Restore button is gone.
 - Updates: release notes come from this file instead of the GitHub generated notes.
+- Updates: two sections, Version (check, update, list of releases with Rollback) and Changelog.
+- New README banner: plug connecting to the store icon.
 - Release workflow: the GitHub release text is the matching section of this file.
 
 ## 1.4.1 - 2026-12-22

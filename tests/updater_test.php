@@ -67,5 +67,35 @@ check('signed update installs', $r === '2.0.0' && strpos(file_get_contents($serv
 check('rollback restores old files and removes added ones', $updater->rollback() === '1.0.0' && file_get_contents($server) === $old && !is_file($roots['system'] . 'library/opcmcp/added.php'));
 check('nothing left to roll back', $updater->lastBackup() === null);
 
+// release by version, changelog parsing, rollback to an older release
+$md = "# Changelog\n\n## 1.4.1 - 2026-12-22\n- File monitor: **Copy** buttons.\n- See [docs](https://x.y/z) now\n\n## 1.4.0 - 2026-12-21\n- Audit menu.\n";
+$n = OpcMcp\Updater::parseChangelog($md);
+check('changelog parsed per version', isset($n['1.4.1'], $n['1.4.0']) && $n['1.4.0'] === '- Audit menu.');
+check('markdown stripped from notes', $n['1.4.1'] === "- File monitor: Copy buttons.\n- See docs now");
+$up = new OpcMcp\Updater($roots, $tmp . 'backup', $details['key'], function ($url) { return strpos($url, 'tags/v') !== false ? json_encode(array('tag_name' => 'v1.0.0', 'assets' => array())) : ''; });
+check('release by version', $up->release('1.0.0')['version'] === '1.0.0');
+try { $up->release('1.0.0/../x'); $bad = false; } catch (RuntimeException $e) { $bad = true; }
+check('bad version refused', $bad);
+
+// installed 2.0.0 (with added.php); roll back to 1.5.0, which has no added.php
+file_put_contents($server, "<?php // two\nconst VERSION = '2.0.0';");
+file_put_contents($roots['system'] . 'library/opcmcp/added.php', '<?php // added by 2.0.0');
+file_put_contents($roots['system'] . 'library/opcmcp/release-public.pem', 'pem');
+$older = array('upload/system/library/opcmcp/server.php' => "<?php // one-five\nconst VERSION = '1.5.0';", 'upload/system/library/opcmcp/release-public.pem' => 'pem');
+$zip = package($older);
+openssl_sign($zip, $sig, $key, OPENSSL_ALGO_SHA256);
+$pre = 'https://github.com/haitruonginfotech/opc-mcp-tools/releases/download/v1.5.0/';
+$api = json_encode(array('tag_name' => 'v1.5.0', 'assets' => array(array('name' => 'opc-mcp-tools-1.5.0.ocmod.zip', 'browser_download_url' => $pre . 'opc-mcp-tools-1.5.0.ocmod.zip'), array('name' => 'opc-mcp-tools-1.5.0.ocmod.zip.sig', 'browser_download_url' => $pre . 'opc-mcp-tools-1.5.0.ocmod.zip.sig'))));
+$up = new OpcMcp\Updater($roots, $tmp . 'backup2', $details['key'], function ($url) use ($api, $zip, $sig) { if (substr($url, -4) === '.sig') { return base64_encode($sig); } return substr($url, -4) === '.zip' ? $zip : $api; });
+$rel = $up->release('1.5.0');
+try { $up->apply($rel, '2.0.0'); $r = 'installed'; } catch (RuntimeException $e) { $r = $e->getMessage(); }
+check('plain update still refuses an older version', strpos($r, 'up to date') !== false, $r);
+try { $up->apply($rel, '1.5.0', true); $r = 'installed'; } catch (RuntimeException $e) { $r = $e->getMessage(); }
+check('same version refused', strpos($r, 'already installed') !== false, $r);
+check('rollback to an older release installs it', $up->apply($rel, '2.0.0', true) === '1.5.0' && strpos(file_get_contents($server), 'one-five') !== false);
+check('files only newer versions had are removed', !is_file($roots['system'] . 'library/opcmcp/added.php'));
+check('public key is never removed', is_file($roots['system'] . 'library/opcmcp/release-public.pem'));
+check('the backup can undo the rollback', $up->rollback() === '2.0.0' && strpos(file_get_contents($server), '// two') !== false && is_file($roots['system'] . 'library/opcmcp/added.php'));
+
 echo "\nResult: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

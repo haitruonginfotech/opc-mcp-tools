@@ -12,7 +12,7 @@ namespace OpcMcp;
  * Compatible with PHP 7.0+.
  */
 class Server {
-	const VERSION = '1.4.1';
+	const VERSION = '1.4.2';
 	const LATEST_PROTOCOL = '2025-06-18';
 
 	private static $protocols = array('2025-06-18', '2025-03-26', '2024-11-05');

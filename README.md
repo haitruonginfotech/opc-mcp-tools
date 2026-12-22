@@ -88,7 +88,7 @@ The module adds **MCP Tools** to the left menu (upgrading from 1.1.0: open the m
 - **Activity:** request log of the MCP endpoint.
 - **Audit:** who changed what (admin, database, files), see [Audit](#audit-who-changed-what).
 - **Security:** key in URL, IP allow list, Cloudflare client IP, logging.
-- **Updates:** installed and latest version, changelog, update and restore.
+- **Updates:** installed and latest version, a list of releases with notes from `CHANGELOG.md`, and a button to install or roll back to any version.
 
 ## Updates
 
@@ -96,7 +96,7 @@ The Connection page asks GitHub for a newer release at most once a day, when the
 
 A release is installed only if its zip is signed with the project key, contains only this module's files and is newer than the installed version. Replaced files are copied to `storage/opcmcp_backup/` first; **Restore** puts them back. If PHP cannot write the files, or the server lacks the `openssl` or `zip` extension, upload the release zip with the Extension Installer.
 
-## Tools (v1.4.1)
+## Tools (v1.4.2)
 
 Read-only tools are available to every key. Write tools are listed and allowed **only for keys with the "Read + write" permission**.
 
@@ -229,6 +229,7 @@ OC_ROOT=/path/to/opencart-3 MCP_DB_USER=root MCP_DB_PASS=secret bash tests/run_t
 
 | Version | Changes |
 |---|---|
+| 1.4.2 | Updates page: Version section with a list of releases and Rollback to any version, Changelog section read from `CHANGELOG.md`. New banner. |
 | 1.4.1 | File monitor: Copy buttons, cron status with a warning when it is missing or stopped, hosting panel detection (cPanel, hPanel, Plesk, DirectAdmin) with the right PHP path. New README banner and screenshots. |
 | 1.4.0 | Audit: admin action hooks, database triggers with MCP key attribution, integrity check, CLI file monitor for cron, opt-in read-only Audit tool group. |
 | 1.3.3 | Check now, Update and Restore run in the background with a spinner. Wider URL field. New installs start with the endpoint on (it still needs a key). |

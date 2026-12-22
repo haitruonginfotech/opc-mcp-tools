@@ -48,8 +48,19 @@ class Updater {
 
 	/** @return array version, zip, sig, notes, url */
 	public function latest() {
-		$data = json_decode(call_user_func($this->fetch, 'https://api.github.com/repos/' . self::REPO . '/releases/latest'), true);
+		return $this->parseRelease(json_decode(call_user_func($this->fetch, 'https://api.github.com/repos/' . self::REPO . '/releases/latest'), true));
+	}
 
+	/** One published release by version, e.g. "1.3.3". */
+	public function release($version) {
+		if (!preg_match('/^\d+\.\d+\.\d+$/D', (string)$version)) {
+			throw new \RuntimeException('That is not a version number.');
+		}
+
+		return $this->parseRelease(json_decode(call_user_func($this->fetch, 'https://api.github.com/repos/' . self::REPO . '/releases/tags/v' . $version), true));
+	}
+
+	private function parseRelease($data) {
 		if (!isset($data['tag_name']) || !preg_match('/^v(\d+\.\d+\.\d+)$/D', $data['tag_name'], $m)) {
 			throw new \RuntimeException('GitHub returned no usable release.');
 		}
@@ -68,25 +79,61 @@ class Updater {
 			'version' => $m[1],
 			'zip'     => isset($assets[$name]) ? $assets[$name] : '',
 			'sig'     => isset($assets[$name . '.sig']) ? $assets[$name . '.sig'] : '',
-			'notes'   => isset($data['body']) ? substr((string)$data['body'], 0, 4000) : '',
+			'notes'   => '',
 			'url'     => 'https://github.com/' . self::REPO . '/releases/tag/' . $data['tag_name'],
 		);
 	}
 
-	/** Recent releases for the changelog: version, date, notes, url (newest first). */
+	/** Notes per version from CHANGELOG.md in the repository: version => plain text with "- " bullets. */
+	public function changelog() {
+		$text = call_user_func($this->fetch, 'https://raw.githubusercontent.com/' . self::REPO . '/main/CHANGELOG.md');
+
+		return self::parseChangelog($text);
+	}
+
+	public static function parseChangelog($text) {
+		$notes = array();
+		$version = '';
+
+		foreach (preg_split('/\r\n|\r|\n/', (string)$text) as $line) {
+			if (preg_match('/^##\s+\[?v?(\d+\.\d+\.\d+)\]?/', $line, $m)) {
+				$version = $m[1];
+				$notes[$version] = array();
+			} elseif ($version !== '' && preg_match('/^\s*[-*]\s+(.+)$/', $line, $m)) {
+				$item = preg_replace('/\[([^\]]+)\]\([^)]*\)/', '$1', $m[1]);
+				$item = str_replace(array('**', '__', '`'), '', $item);
+				$notes[$version][] = '- ' . trim($item);
+			}
+		}
+
+		foreach ($notes as $v => $lines) {
+			$notes[$v] = substr(implode("\n", $lines), 0, 2000);
+		}
+
+		return $notes;
+	}
+
+	/** Recent releases for the changelog: version, date, notes (from CHANGELOG.md), url (newest first). */
 	public function history($limit = 15) {
 		$data = json_decode(call_user_func($this->fetch, 'https://api.github.com/repos/' . self::REPO . '/releases?per_page=' . (int)$limit), true);
+
+		try {
+			$notes = $this->changelog();
+		} catch (\RuntimeException $e) {
+			$notes = array();
+		}
+
 		$list = array();
 
 		foreach (is_array($data) ? $data : array() as $item) {
-			if (!isset($item['tag_name']) || !preg_match('/^v(\d+\\.\d+\\.\d+)$/D', $item['tag_name'], $m) || !empty($item['draft']) || !empty($item['prerelease'])) {
+			if (!isset($item['tag_name']) || !preg_match('/^v(\d+\.\d+\.\d+)$/D', $item['tag_name'], $m) || !empty($item['draft']) || !empty($item['prerelease'])) {
 				continue;
 			}
 
 			$list[] = array(
 				'version' => $m[1],
 				'date'    => isset($item['published_at']) ? substr((string)$item['published_at'], 0, 10) : '',
-				'notes'   => isset($item['body']) ? substr((string)$item['body'], 0, 1500) : '',
+				'notes'   => isset($notes[$m[1]]) ? $notes[$m[1]] : '',
 				'url'     => 'https://github.com/' . self::REPO . '/releases/tag/' . $item['tag_name'],
 			);
 		}
@@ -95,12 +142,16 @@ class Updater {
 	}
 
 	/** Downloads, verifies and installs $release. Returns the installed version. */
-	public function apply(array $release, $currentVersion) {
+	public function apply(array $release, $currentVersion, $allowOlder = false) {
 		if (!$this->canVerify()) {
 			throw new \RuntimeException('This server cannot verify updates (needs the openssl and zip PHP extensions and the release public key).');
 		}
 
-		if (!version_compare($release['version'], $currentVersion, '>')) {
+		if ($allowOlder && $release['version'] === $currentVersion) {
+			throw new \RuntimeException('Version ' . $currentVersion . ' is already installed.');
+		}
+
+		if (!$allowOlder && !version_compare($release['version'], $currentVersion, '>')) {
 			throw new \RuntimeException('Already up to date.');
 		}
 
@@ -122,7 +173,7 @@ class Updater {
 			throw new \RuntimeException('Package version does not match the release. Nothing was changed.');
 		}
 
-		$this->install($files, $currentVersion, $release['version']);
+		$this->install($files, $currentVersion, $release['version'], version_compare($release['version'], $currentVersion, '<'));
 
 		return $release['version'];
 	}
@@ -212,7 +263,7 @@ class Updater {
 		return $this->roots[$area] . $path;
 	}
 
-	private function install(array $files, $from, $to) {
+	private function install(array $files, $from, $to, $prune = false) {
 		foreach ($files as $rel => $content) {
 			$path = $this->target($rel);
 			$probe = $path;
@@ -240,16 +291,61 @@ class Updater {
 			$list[] = array('rel' => $rel, 'existed' => $existed);
 		}
 
+		$orphans = $prune ? $this->orphans($files) : array();
+
+		foreach ($orphans as $rel) {
+			$this->put($dir . '/' . $rel, file_get_contents($this->target($rel)));
+			$list[] = array('rel' => $rel, 'existed' => true);
+		}
+
 		$this->put($dir . '/manifest.json', json_encode(array('from' => $from, 'to' => $to, 'files' => $list)));
 
 		try {
 			foreach ($files as $rel => $content) {
 				$this->put($this->target($rel), $content);
 			}
+
+			foreach ($orphans as $rel) {
+				if (!@unlink($this->target($rel))) {
+					throw new \RuntimeException('Cannot remove ' . basename($rel) . '.');
+				}
+			}
 		} catch (\RuntimeException $e) {
 			$this->restore($dir, $list);
 			throw new \RuntimeException($e->getMessage() . ' The previous files were restored.');
 		}
+	}
+
+	/** Module files on disk that the older package does not have (added by newer versions). */
+	private function orphans(array $files) {
+		$found = array();
+		$scan = array(
+			'admin'   => array('controller/extension/module', 'model/extension/module', 'view/template/extension/module', 'language'),
+			'catalog' => array('controller/extension/opc_mcp_tools'),
+			'system'  => array('library/opcmcp'),
+		);
+
+		foreach ($scan as $area => $dirs) {
+			foreach ($dirs as $dir) {
+				$base = $this->roots[$area] . $dir;
+
+				if (!is_dir($base)) {
+					continue;
+				}
+
+				$it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS));
+
+				foreach ($it as $file) {
+					$rel = $area . '/' . str_replace('\\', '/', substr($file->getPathname(), strlen($this->roots[$area])));
+
+					if ($file->isFile() && $this->isAllowed($rel) && !isset($files[$rel]) && substr($rel, -17) !== 'release-public.pem') {
+						$found[] = $rel;
+					}
+				}
+			}
+		}
+
+		return $found;
 	}
 
 	private function restore($dir, array $list) {

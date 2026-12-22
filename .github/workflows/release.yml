@@ -47,10 +47,16 @@ jobs:
           path: |
             ${{ steps.zip.outputs.file }}
             ${{ steps.zip.outputs.file }}.sig
+      - name: Release notes from CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v v="$VERSION" '/^## /{p=index($0,"## " v " ")==1; next} p' CHANGELOG.md > release-notes.md
+          [ -s release-notes.md ] || echo "See CHANGELOG.md." > release-notes.md
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
-          generate_release_notes: true
+          body_path: release-notes.md
           files: |
             ${{ steps.zip.outputs.file }}
             ${{ steps.zip.outputs.file }}.sig

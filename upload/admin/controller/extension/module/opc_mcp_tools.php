@@ -323,6 +323,38 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 		$this->back('/updates');
 	}
 
+	/** Installs a chosen release: newer, or older to roll back. Signature and package checks are the same as for an update. */
+	public function installRelease() {
+		if (!$this->guard('/updates')) {
+			return;
+		}
+
+		$version = isset($this->request->post['version']) ? (string)$this->request->post['version'] : '';
+
+		try {
+			$updater = $this->updater();
+			$release = $updater->release($version);
+			$older = version_compare($release['version'], \OpcMcp\Server::VERSION, '<');
+
+			if ($older && version_compare($release['version'], '1.4.0', '<')) {
+				$this->load->model('setting/setting');
+				$audit = $this->model_setting_setting->getSetting('module_opc_mcp_tools');
+
+				if (!empty($audit['module_opc_mcp_tools_audit_events']) || !empty($audit['module_opc_mcp_tools_audit_triggers'])) {
+					throw new \RuntimeException('Version ' . $release['version'] . ' has no Audit. Turn off the Audit hooks and remove the database triggers in Audit > Setup first, then roll back.');
+				}
+			}
+
+			$installed = $updater->apply($release, \OpcMcp\Server::VERSION, true);
+			$this->clearTemplateCache();
+			$this->session->data['mcp_success'] = ($older ? 'Rolled back to version ' : 'Installed version ') . $installed . '.';
+		} catch (\RuntimeException $e) {
+			$this->session->data['mcp_error'] = $e->getMessage();
+		}
+
+		$this->back('/updates');
+	}
+
 	public function rollback() {
 		if (!$this->guard('/updates')) {
 			return;
@@ -384,7 +416,7 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 		$data['cancel'] = $this->url->link('marketplace/extension', $token . '&type=module', true);
 		$data['user_token'] = $this->session->data['user_token'];
 
-		foreach (array('save' => 'save', 'save_tools' => 'saveTools', 'save_security' => 'saveSecurity', 'add_key' => 'addKey', 'key' => 'keyAction', 'purge' => 'purgeLogs', 'check' => 'checkUpdate', 'update' => 'update', 'rollback' => 'rollback', 'modification' => 'modification', 'audit_enable' => 'auditEnable', 'audit_disable' => 'auditDisable', 'audit_triggers' => 'auditTriggers', 'audit_settings' => 'auditSettings', 'audit_purge' => 'auditPurge') as $name => $method) {
+		foreach (array('save' => 'save', 'save_tools' => 'saveTools', 'save_security' => 'saveSecurity', 'add_key' => 'addKey', 'key' => 'keyAction', 'purge' => 'purgeLogs', 'check' => 'checkUpdate', 'update' => 'update', 'install_release' => 'installRelease', 'rollback' => 'rollback', 'modification' => 'modification', 'audit_enable' => 'auditEnable', 'audit_disable' => 'auditDisable', 'audit_triggers' => 'auditTriggers', 'audit_settings' => 'auditSettings', 'audit_purge' => 'auditPurge') as $name => $method) {
 			$data['action_' . $name] = $this->url->link($this->route . '/' . $method, $token, true);
 		}
 
@@ -417,7 +449,12 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 			$data += $this->auditData($token, $settings);
 		} elseif ($page === 'updates') {
 			$data += $this->updateInfo();
-			$data['history'] = $this->releaseHistory();
+			$data['history'] = array();
+
+			foreach ($this->releaseHistory() as $item) {
+				$item['older'] = version_compare($item['version'], \OpcMcp\Server::VERSION, '<');
+				$data['history'][] = $item;
+			}
 		}
 
 		$data['header'] = $this->load->controller('common/header');
@@ -606,6 +643,12 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 			$history = $updater->history();
 		} catch (\RuntimeException $e) {
 			$history = null;
+		}
+
+		foreach ($history ? $history : array() as $item) {
+			if ($item['version'] === $release['version']) {
+				$release['notes'] = $item['notes'];
+			}
 		}
 
 		$this->cacheRelease($release, $history);
