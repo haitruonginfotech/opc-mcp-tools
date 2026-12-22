@@ -12,7 +12,7 @@ namespace OpcMcp;
  * Compatible with PHP 7.0+.
  */
 class Server {
-	const VERSION = '1.3.3';
+	const VERSION = '1.4.0';
 	const LATEST_PROTOCOL = '2025-06-18';
 
 	private static $protocols = array('2025-06-18', '2025-03-26', '2024-11-05');
@@ -25,12 +25,15 @@ class Server {
 	private $logger;
 	private $logReads;
 	private $maxResponseBytes;
+	/** @var callable|null function(bool $on) marks database writes as coming from this MCP key */
+	private $actor;
 
 	public function __construct(ToolRegistry $tools, array $context, $logger = null, array $options = array()) {
 		$this->tools = $tools;
 		$this->context = $context;
 		$this->logger = $logger;
 		$this->logReads = !empty($options['log_reads']);
+		$this->actor = isset($options['actor']) && is_callable($options['actor']) ? $options['actor'] : null;
 		$this->maxResponseBytes = isset($options['max_response_bytes']) ? (int)$options['max_response_bytes'] : 400000;
 	}
 
@@ -159,7 +162,7 @@ class Server {
 		$audit = array('before' => null);
 
 		try {
-			$data = $this->tools->call($name, $args, $audit); // $args is coerced in place (e.g. "false" -> false)
+			$data = $this->callWithActor($tool['write'], $name, $args, $audit); // $args is coerced in place (e.g. "false" -> false)
 			$ms = (int)round((microtime(true) - $started) * 1000);
 
 			if ($tool['write'] || $this->logReads) {
@@ -185,6 +188,31 @@ class Server {
 			$this->log($name, $args, 'error', $message, $audit['before'], $ms);
 
 			return self::toolError('Tool failed: ' . $message);
+		}
+	}
+
+	/** Write tools run with the MCP key named in the database session, so SQL triggers can say who changed a row. */
+	private function callWithActor($write, $name, array &$args, array &$audit) {
+		$on = $write && $this->actor;
+
+		if ($on) {
+			$this->markActor(true);
+		}
+
+		try {
+			return $this->tools->call($name, $args, $audit);
+		} finally {
+			if ($on) {
+				$this->markActor(false);
+			}
+		}
+	}
+
+	private function markActor($on) {
+		try {
+			call_user_func($this->actor, $on);
+		} catch (\Exception $e) {
+			// attribution is best effort
 		}
 	}
 

@@ -63,9 +63,18 @@ class ControllerExtensionOpcMcpToolsServer extends Controller {
 			$keys->log($key, $ip, $entry);
 		};
 
-		$server = new \OpcMcp\Server($tools, $context, $logger, array(
-			'log_reads' => (bool)$this->config->get('module_opc_mcp_tools_log_reads'),
-		));
+		$options = array('log_reads' => (bool)$this->config->get('module_opc_mcp_tools_log_reads'));
+
+		if ($this->config->get('module_opc_mcp_tools_audit_triggers')) {
+			$db = $this->db;
+			$keyId = (int)$key['key_id'];
+			$keyName = $key['name'];
+			$options['actor'] = function ($on) use ($db, $keyId, $keyName) {
+				$db->query(\OpcMcp\Audit::actorSql($db, $on ? $keyId : 0, $keyName));
+			};
+		}
+
+		$server = new \OpcMcp\Server($tools, $context, $logger, $options);
 
 		// Keep PHP notices/warnings out of the JSON body; write them to the OpenCart error log instead.
 		$log = $this->log;

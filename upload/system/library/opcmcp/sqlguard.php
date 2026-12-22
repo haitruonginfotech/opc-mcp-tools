@@ -20,7 +20,7 @@ class SqlGuard {
 	private static $blockedTables = array(
 		'user', 'user_login', 'api', 'api_ip', 'api_session', 'session', 'setting',
 		'customer', 'customer_login', 'customer_online', 'customer_affiliate', 'customer_approval',
-		'opc_mcp_tools_key', 'opc_mcp_tools_log',
+		'opc_mcp_tools_key', 'opc_mcp_tools_log', 'opc_mcp_tools_audit', 'opc_mcp_tools_audit_db',
 	);
 
 	private static $blockedWords = array(

@@ -9,6 +9,7 @@ class Groups {
 		'sales'   => array('class' => '\\OpcMcp\\Tools\\Sales', 'label' => 'Sales', 'help' => 'Orders, customers, sales reports and coupons (read only, contains personal data).'),
 		'content' => array('class' => '\\OpcMcp\\Tools\\Content', 'label' => 'Content', 'help' => 'SEO URLs and information pages.'),
 		'code'    => array('class' => '\\OpcMcp\\Tools\\Code', 'label' => 'Code', 'help' => 'Read and search source code, draft OCMOD modifications (saved disabled for your review). Off by default: code can contain API secrets, and an enabled modification runs on your server.', 'optin' => true),
+		'audit'   => array('class' => '\\OpcMcp\\Tools\\Audit', 'label' => 'Audit', 'help' => 'Read-only view of the audit trail: admin actions, database changes and the integrity check. Off by default: it shows IP addresses and admin usernames.', 'optin' => true),
 	);
 
 	/**

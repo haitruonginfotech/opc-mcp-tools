@@ -73,6 +73,27 @@ class Updater {
 		);
 	}
 
+	/** Recent releases for the changelog: version, date, notes, url (newest first). */
+	public function history($limit = 15) {
+		$data = json_decode(call_user_func($this->fetch, 'https://api.github.com/repos/' . self::REPO . '/releases?per_page=' . (int)$limit), true);
+		$list = array();
+
+		foreach (is_array($data) ? $data : array() as $item) {
+			if (!isset($item['tag_name']) || !preg_match('/^v(\d+\\.\d+\\.\d+)$/D', $item['tag_name'], $m) || !empty($item['draft']) || !empty($item['prerelease'])) {
+				continue;
+			}
+
+			$list[] = array(
+				'version' => $m[1],
+				'date'    => isset($item['published_at']) ? substr((string)$item['published_at'], 0, 10) : '',
+				'notes'   => isset($item['body']) ? substr((string)$item['body'], 0, 1500) : '',
+				'url'     => 'https://github.com/' . self::REPO . '/releases/tag/' . $item['tag_name'],
+			);
+		}
+
+		return array_slice($list, 0, $limit);
+	}
+
 	/** Downloads, verifies and installs $release. Returns the installed version. */
 	public function apply(array $release, $currentVersion) {
 		if (!$this->canVerify()) {

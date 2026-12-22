@@ -1,6 +1,17 @@
-# OPC MCP Tools (AI connector)
+<p align="center">
+  <img src="docs/images/banner.png" alt="opc-mcp-tools" width="100%">
+</p>
 
-**English** · [Tiếng Việt](README.vi.md)
+<h3 align="center">Turn your OpenCart store into an MCP server for AI</h3>
+
+<p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
+
+<p align="center">
+  <a href="https://github.com/haitruonginfotech/opc-mcp-tools/releases"><img alt="Release" src="https://img.shields.io/github/v/release/haitruonginfotech/opc-mcp-tools?color=0f766e"></a>
+  <img alt="OpenCart" src="https://img.shields.io/badge/OpenCart-3.0.x-23a1d1">
+  <img alt="PHP" src="https://img.shields.io/badge/PHP-7.0%20to%208.3-777bb4">
+  <img alt="MCP" src="https://img.shields.io/badge/MCP-Streamable%20HTTP-0f766e">
+</p>
 
 An OpenCart 3.0.x extension (tests pass on 3.0.3.9 and 3.0.5.1 / PHP 8.3; written for 3.0.2.0+ / PHP 7.0+) that exposes the store to AI assistants (Claude, Claude Code and other MCP clients) through the **Model Context Protocol** over HTTPS. It runs inside OpenCart, so it needs no SSH, no remote MySQL and no extra ports. It works like the MCP plugins on the WordPress sites.
 
@@ -8,6 +19,40 @@ An OpenCart 3.0.x extension (tests pass on 3.0.3.9 and 3.0.5.1 / PHP 8.3; writte
 - Installer: `python build.py` → `dist/opc-mcp-tools.ocmod.zip`
 - Tests: `tests/` (see [Testing](#testing))
 - OpenCart 4 is **not supported yet** (planned).
+
+## Screenshots
+
+**Connection: API keys and a connect guide for each AI client**
+
+![Connection](docs/images/connection.png)
+
+**Tools: choose which tool groups the AI may use**
+
+![Tools](docs/images/tools.png)
+
+**Audit check: finds database changes that no admin or MCP key made**
+
+![Audit check](docs/images/audit-check.png)
+
+**Audit: every admin action and database change, with before and after**
+
+![Admin actions](docs/images/audit-admin.png)
+
+![Database changes](docs/images/audit-database.png)
+
+**Audit setup: hooks, triggers and the file monitor**
+
+![Audit setup](docs/images/audit-setup.png)
+
+**Updates: signed GitHub releases with a changelog**
+
+![Updates](docs/images/updates.png)
+
+**Illustration: an AI assistant investigating a suspicious change through MCP**
+
+![Chat](docs/images/chat.png)
+
+> Screenshots use sample data from a test store.
 
 ## Install (staging first, then live)
 
@@ -38,10 +83,12 @@ Auth sources, checked in this order: `Authorization: Bearer`, `X-MCP-Key` header
 The module adds **MCP Tools** to the left menu (upgrading from 1.1.0: open the module once from Extensions > Modules to add it).
 
 - **Connection:** status, API keys, client setup, updates.
-- **Tools:** switch tool groups (System, Catalog, Sales, Content, Code) on or off. **Code is off until you switch it on.**
+- **Tools:** switch tool groups (System, Catalog, Sales, Content, Code, Audit) on or off. **Code and Audit are off until you switch them on.**
 - **Code:** review the OCMOD modifications the AI drafted, then enable or disable them.
-- **Activity:** audit log.
+- **Activity:** request log of the MCP endpoint.
+- **Audit:** who changed what (admin, database, files), see [Audit](#audit-who-changed-what).
 - **Security:** key in URL, IP allow list, Cloudflare client IP, logging.
+- **Updates:** installed and latest version, changelog, update and restore.
 
 ## Updates
 
@@ -49,7 +96,7 @@ The Connection page asks GitHub for a newer release at most once a day, when the
 
 A release is installed only if its zip is signed with the project key, contains only this module's files and is newer than the installed version. Replaced files are copied to `storage/opcmcp_backup/` first; **Restore** puts them back. If PHP cannot write the files, or the server lacks the `openssl` or `zip` extension, upload the release zip with the Extension Installer.
 
-## Tools (v1.3.0)
+## Tools (v1.4.0)
 
 Read-only tools are available to every key. Write tools are listed and allowed **only for keys with the "Read + write" permission**.
 
@@ -60,6 +107,17 @@ Read-only tools are available to every key. Write tools are listed and allowed *
 | Sales | `dashboard`, `list_orders`, `get_order`, `list_order_statuses`, `search_customers`, `get_customer`, `sales_report`, `list_coupons` | none |
 | Content | `list_seo_urls`, `list_information_pages`, `get_information_page` | `upsert_seo_url`, `update_information_page` |
 | Code (opt-in) | `list_code_files`, `search_code`, `read_code_file` | `save_modification` |
+| Audit (opt-in) | `audit_verify`, `audit_admin_actions`, `audit_db_changes`, `audit_file_changes` | none |
+
+## Audit: who changed what
+
+Opt-in, off by default. **MCP Tools > Audit** answers "who did this?" when a site is hacked or changed. It has three layers:
+
+1. **Admin actions** (47 OpenCart event hooks, no core file edited): settings, extensions, OCMOD, users, API access, layouts, file uploads and logins, with user, IP and time. Secret values are never stored, only a hash and a length. Risky actions (new extension or user, code in a setting, login from a new IP) are flagged and can be e-mailed (throttled).
+2. **Database triggers** (39 `AFTER` triggers on 14 sensitive tables, named `opcaud_*`): record every change whoever makes it: admin, MCP, a script or phpMyAdmin. Each row keeps the database user, the connection and an *actor*: `admin:<user>@<ip>`, `mcp:key#<id> <name>`, or empty when the change came from outside the admin and MCP. Triggers never block a change. They need the `TRIGGER` privilege (and sometimes `log_bin_trust_function_creators` on servers with binary logging: error 1419); the page explains the error if installing fails. Rows of this module's own settings group are not logged.
+3. **Checks**: the Check tab lists database changes with no matching admin or MCP action, scripts injected into settings and content, flagged admin actions and repeated login failures. `system/library/opcmcp/monitor.php` is a CLI-only monitor for cron (`baseline`, `check`, `dbcheck`, `run`) that compares code files with a baseline, looks for shells in `image/` and injected scripts, and e-mails only when the result changes. Its baseline is kept in `storage/`, outside the web root; over HTTP it answers 404.
+
+The opt-in **Audit** tool group gives the AI read-only access: `audit_verify`, `audit_admin_actions`, `audit_db_changes`, `audit_file_changes`. The audit tables cannot be read with `run_select_query`. A finding is a lead, not proof: deployments and your own SQL also appear.
 
 ### Code tools and OCMOD
 
@@ -130,10 +188,12 @@ curl -i -X POST "https://<store>/index.php?route=extension/opc_mcp_tools/server"
 catalog/controller/extension/opc_mcp_tools/server.php   HTTP entry: status/IP/auth checks, runs OpcMcp\Server, keeps notices out of JSON
 system/library/opcmcp/server.php                  JSON-RPC + MCP methods (initialize, ping, tools/list, tools/call), logging hook
 system/library/opcmcp/toolregistry.php            collects tool definitions, validates args, dispatches
-system/library/opcmcp/tools/{base,system,catalog,sales,content,code}.php   tool groups (Base = DB/text/validation helpers)
+system/library/opcmcp/tools/{base,system,catalog,sales,content,code,audit}.php   tool groups (Base = DB/text/validation helpers)
 system/library/opcmcp/ocmod.php, codefiles.php     OCMOD preview/validation, safe source access
 system/library/opcmcp/sqlguard.php                read-only SQL validator for run_select_query
 system/library/opcmcp/keystore.php                key hashing/auth + audit log tables (shared by admin and catalog)
+system/library/opcmcp/audit.php                  audit hooks, DB triggers, checks (shared by admin, MCP tools and monitor)
+system/library/opcmcp/monitor.php                 CLI-only file and database monitor for cron
 system/library/opcmcp/schema.php, toolexception.php
 admin/controller|model|view|language/.../opc_mcp_tools   settings, keys, audit log UI
 ```
@@ -148,7 +208,8 @@ Classes load through OpenCart's `library()` autoloader (`OpcMcp\Tools\Catalog` �
 - `updater_test.php`: signature, package contents, backup and restore (8 checks).
 - `code_test.php`: source path rules and OCMOD preview.
 - `admin_test.php`: install/uninstall, menu, settings pages, keys and permissions (27 checks).
-- `endpoint_test.php`: auth, protocol, every tool, SQL guard, write tools, audit log, IP allow list (162 checks).
+- `audit_test.php`: audit tables, hooks, triggers, actor tag, checks (18 checks, creates its own tables).
+- `endpoint_test.php`: auth, protocol, every tool, SQL guard, write tools, request log, IP allow list (164 checks).
 
 It needs `OC_ROOT` (an OpenCart 3 root, for `system/engine` and `system/library`) and a MySQL/MariaDB user that can create the test database. **Never point it at production.**
 
@@ -166,7 +227,8 @@ OC_ROOT=/path/to/opencart-3 MCP_DB_USER=root MCP_DB_PASS=secret bash tests/run_t
 
 | Version | Changes |
 |---|---|
-| 1.3.3 | Check now, Update and Restore run in the background with a spinner. Wider URL field. New installs start with the endpoint on (it still needs a key). Connection page has a tab per AI client (Claude web and desktop, Claude Code, Codex, ChatGPT, Cursor, VS Code, others) with the right steps and your key filled in. |
+| 1.4.0 | Audit: admin action hooks, database triggers with MCP key attribution, integrity check, CLI file monitor for cron, opt-in read-only Audit tool group. |
+| 1.3.3 | Check now, Update and Restore run in the background with a spinner. Wider URL field. New installs start with the endpoint on (it still needs a key). |
 | 1.3.2 | Admin pages use the full width; the MCP Tools menu item stays highlighted. |
 | 1.3.1 | Redesigned admin pages. |
 | 1.3.0 | Code tool group (opt-in): read/search source, draft OCMOD modifications saved disabled for review; Code page. |

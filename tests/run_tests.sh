@@ -16,6 +16,7 @@ rm -rf "${TMPDIR:-/tmp}/opc_mcp_tools_test_storage"
 php tests/updater_test.php
 php tests/code_test.php
 php tests/admin_test.php
+php tests/audit_test.php
 php -S 127.0.0.1:8765 tests/harness/index.php >/dev/null 2>&1 &
 SERVER=$!
 trap 'kill $SERVER' EXIT

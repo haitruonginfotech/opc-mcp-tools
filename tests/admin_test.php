@@ -125,10 +125,10 @@ check('invalid allowlist rejected', strpos($registry->get('session')->data['mcp_
 unset($registry->get('session')->data['mcp_error']);
 
 run($registry, 'saveTools', array('groups' => array('system', 'catalog', 'content')));
-check('saveTools stores disabled groups', setting($db, 'disabled_groups') === 'sales,code' && setting($db, 'optin_groups') === '');
+check('saveTools stores disabled groups', setting($db, 'disabled_groups') === 'sales,code,audit' && setting($db, 'optin_groups') === '');
 run($registry, 'tools');
 $groups = $registry->get('load')->viewData['groups'];
-check('tools page lists groups', count($groups) === 5 && $groups[4]['enabled'] === false && $groups[2]['enabled'] === false && count($groups[1]['tools']) > 3);
+check('tools page lists groups', count($groups) === 6 && $groups[4]['enabled'] === false && $groups[5]['enabled'] === false && $groups[2]['enabled'] === false && count($groups[1]['tools']) > 3);
 run($registry, 'saveTools', array('groups' => array('system', 'code')));
 check('code group is opt-in', setting($db, 'optin_groups') === 'code');
 $db->query("DELETE FROM modification WHERE code LIKE 'opcmcp\\_%'");

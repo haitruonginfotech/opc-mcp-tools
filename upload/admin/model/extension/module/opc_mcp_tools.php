@@ -6,9 +6,24 @@ class ModelExtensionModuleOpcMcpTools extends Model {
 
 	public function install() {
 		$this->store()->install();
+
+		try {
+			$audit = new \OpcMcp\Audit($this->registry);
+			$audit->installTables();
+		} catch (\Exception $e) {
+			// the audit trail is optional; it can be set up later from the Audit page
+		}
 	}
 
+	/** Removes hooks, triggers and every table of the module. */
 	public function uninstall() {
+		try {
+			$audit = new \OpcMcp\Audit($this->registry);
+			$audit->uninstall();
+		} catch (\Exception $e) {
+			// a missing event table must never block removing the module
+		}
+
 		$this->store()->uninstall();
 	}
 

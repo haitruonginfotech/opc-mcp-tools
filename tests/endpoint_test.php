@@ -288,6 +288,8 @@ $blocked = array(
 	'SELECT * FROM user',
 	'SELECT * FROM `user`',
 	'SELECT * FROM opc_mcp_tools_key',
+	'SELECT * FROM opc_mcp_tools_audit',
+	'SELECT * FROM opc_mcp_tools_audit_db',
 	'SELECT * FROM mysql.user',
 	'SELECT * FROM information_schema.TABLES',
 	'SELECT SLEEP(5)',
