@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="opc-mcp-tools" width="100%">
+  <img src="docs/images/banner.svg" alt="OpenCart MCP Tools" width="100%">
 </p>
 
 <h3 align="center">Biến cửa hàng OpenCart thành máy chủ MCP cho AI</h3>
@@ -109,6 +109,8 @@ Tùy chọn, mặc định tắt. **MCP Tools > Audit** trả lời câu hỏi "
 2. **Trigger database** (39 trigger `AFTER` trên 14 bảng nhạy cảm, tên `opcaud_*`): ghi mọi thay đổi dù do ai làm: admin, MCP, script hay phpMyAdmin. Mỗi dòng lưu user database, connection và *actor*: `admin:<user>@<ip>`, `mcp:key#<id> <tên>`, hoặc để trống nếu thay đổi đến từ ngoài admin và MCP. Trigger không bao giờ chặn thay đổi. Cần quyền `TRIGGER` (đôi khi thêm `log_bin_trust_function_creators` nếu server bật binary log: lỗi 1419); trang sẽ giải thích nếu cài lỗi. Nhóm cấu hình của chính module này không bị ghi.
 3. **Kiểm tra**: tab Check liệt kê thay đổi database không có thao tác admin hoặc MCP tương ứng, script bị chèn vào cấu hình và nội dung, thao tác admin bị gắn cờ, đăng nhập sai nhiều lần. `system/library/opcmcp/monitor.php` là công cụ chạy cron (chỉ dòng lệnh: `baseline`, `check`, `dbcheck`, `run`): so sánh file code với baseline, tìm shell trong `image/` và script bị chèn, chỉ gửi mail khi kết quả đổi. Baseline nằm trong `storage/`, ngoài web root; truy cập qua web trả 404.
 
+   Tab **Setup** đoán panel hosting (cPanel, Hostinger hPanel, Plesk, DirectAdmin hoặc SSH thuần) và đưa sẵn đường dẫn PHP, lịch chạy, lệnh cron kèm nút Copy. Mỗi lần `run` monitor ghi một dấu hiệu hoạt động, nên trang hiện **Running**, hoặc cảnh báo ở mọi tab Audit khi chưa thêm cron hoặc cron đã ngừng chạy.
+
 Nhóm công cụ **Audit** (tùy chọn) cho AI quyền chỉ đọc: `audit_verify`, `audit_admin_actions`, `audit_db_changes`, `audit_file_changes`. Bảng audit không đọc được bằng `run_select_query`. Mỗi phát hiện chỉ là manh mối, không phải bằng chứng: lần deploy hay SQL của chính anh cũng sẽ hiện ra.
 
 Chi tiết kỹ thuật, bảo mật, xử lý sự cố và cách chạy test: xem [README.md](README.md).
@@ -117,6 +119,7 @@ Chi tiết kỹ thuật, bảo mật, xử lý sự cố và cách chạy test: 
 
 | Phiên bản | Thay đổi |
 |---|---|
+| 1.4.1 | File monitor: nút Copy, trạng thái cron kèm cảnh báo khi chưa cài hoặc đã ngừng, nhận diện panel hosting (cPanel, hPanel, Plesk, DirectAdmin) với đường dẫn PHP đúng. Banner và ảnh chụp mới cho README. |
 | 1.4.0 | Audit: hook thao tác admin, trigger database gắn nhãn MCP key, kiểm tra toàn vẹn, file monitor chạy cron, nhóm công cụ Audit chỉ đọc (tùy chọn). |
 | 1.3.3 | Check now, Update, Restore chạy nền, có biểu tượng đang tải. Ô URL rộng hơn. Cài mới thì endpoint bật sẵn (vẫn cần key). |
 | 1.3.2 | Giao diện quản trị rộng toàn màn hình; menu MCP Tools được tô sáng đúng. |

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="opc-mcp-tools" width="100%">
+  <img src="docs/images/banner.svg" alt="OpenCart MCP Tools" width="100%">
 </p>
 
 <h3 align="center">Turn your OpenCart store into an MCP server for AI</h3>
@@ -96,7 +96,7 @@ The Connection page asks GitHub for a newer release at most once a day, when the
 
 A release is installed only if its zip is signed with the project key, contains only this module's files and is newer than the installed version. Replaced files are copied to `storage/opcmcp_backup/` first; **Restore** puts them back. If PHP cannot write the files, or the server lacks the `openssl` or `zip` extension, upload the release zip with the Extension Installer.
 
-## Tools (v1.4.0)
+## Tools (v1.4.1)
 
 Read-only tools are available to every key. Write tools are listed and allowed **only for keys with the "Read + write" permission**.
 
@@ -116,6 +116,8 @@ Opt-in, off by default. **MCP Tools > Audit** answers "who did this?" when a sit
 1. **Admin actions** (47 OpenCart event hooks, no core file edited): settings, extensions, OCMOD, users, API access, layouts, file uploads and logins, with user, IP and time. Secret values are never stored, only a hash and a length. Risky actions (new extension or user, code in a setting, login from a new IP) are flagged and can be e-mailed (throttled).
 2. **Database triggers** (39 `AFTER` triggers on 14 sensitive tables, named `opcaud_*`): record every change whoever makes it: admin, MCP, a script or phpMyAdmin. Each row keeps the database user, the connection and an *actor*: `admin:<user>@<ip>`, `mcp:key#<id> <name>`, or empty when the change came from outside the admin and MCP. Triggers never block a change. They need the `TRIGGER` privilege (and sometimes `log_bin_trust_function_creators` on servers with binary logging: error 1419); the page explains the error if installing fails. Rows of this module's own settings group are not logged.
 3. **Checks**: the Check tab lists database changes with no matching admin or MCP action, scripts injected into settings and content, flagged admin actions and repeated login failures. `system/library/opcmcp/monitor.php` is a CLI-only monitor for cron (`baseline`, `check`, `dbcheck`, `run`) that compares code files with a baseline, looks for shells in `image/` and injected scripts, and e-mails only when the result changes. Its baseline is kept in `storage/`, outside the web root; over HTTP it answers 404.
+
+   The **Setup** tab guesses your hosting panel (cPanel, Hostinger hPanel, Plesk, DirectAdmin or plain SSH) and gives the exact PHP path, schedule and command with Copy buttons. The monitor writes a heartbeat on every `run`, so the page shows **Running**, or warns on every Audit tab when the cron job was never added or has stopped.
 
 The opt-in **Audit** tool group gives the AI read-only access: `audit_verify`, `audit_admin_actions`, `audit_db_changes`, `audit_file_changes`. The audit tables cannot be read with `run_select_query`. A finding is a lead, not proof: deployments and your own SQL also appear.
 
@@ -227,6 +229,7 @@ OC_ROOT=/path/to/opencart-3 MCP_DB_USER=root MCP_DB_PASS=secret bash tests/run_t
 
 | Version | Changes |
 |---|---|
+| 1.4.1 | File monitor: Copy buttons, cron status with a warning when it is missing or stopped, hosting panel detection (cPanel, hPanel, Plesk, DirectAdmin) with the right PHP path. New README banner and screenshots. |
 | 1.4.0 | Audit: admin action hooks, database triggers with MCP key attribution, integrity check, CLI file monitor for cron, opt-in read-only Audit tool group. |
 | 1.3.3 | Check now, Update and Restore run in the background with a spinner. Wider URL field. New installs start with the endpoint on (it still needs a key). |
 | 1.3.2 | Admin pages use the full width; the MCP Tools menu item stays highlighted. |

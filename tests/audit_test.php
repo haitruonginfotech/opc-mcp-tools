@@ -109,5 +109,24 @@ check('triggers removed', count($have) === 0);
 $a->uninstall();
 check('uninstall drops tables', !$a->tablesExist());
 
+// cron plan and state
+$p = Audit::cronPlan(array('system_dir' => '/home/nexrc/public_html/system/', 'php_bindir' => '/opt/cpanel/ea-php83/root/usr/bin', 'php_cli_exists' => true, 'email' => 'me@shop.com', 'has' => array()));
+check('cPanel detected from the PHP bin dir', $p['panel'] === 'cpanel' && $p['php'] === '/opt/cpanel/ea-php83/root/usr/bin/php');
+check('cron command has script, mail and quiet', $p['command'] === '/opt/cpanel/ea-php83/root/usr/bin/php /home/nexrc/public_html/system/library/opcmcp/monitor.php run --mail=me@shop.com --quiet' && $p['schedule'] === '0 * * * *');
+$p = Audit::cronPlan(array('system_dir' => '/home/u123456789/domains/x.com/public_html/system/', 'php_bindir' => '/usr/bin', 'php_cli_exists' => false, 'email' => '', 'has' => array()));
+check('Hostinger hPanel detected, no mail when empty', $p['panel'] === 'hpanel' && !$p['has_mail'] && strpos($p['command'], '--mail') === false);
+$p = Audit::cronPlan(array('system_dir' => '/var/www/vhosts/x.com/httpdocs/system/', 'php_bindir' => '/usr/bin', 'php_cli_exists' => true, 'email' => 'a;rm@x.com', 'has' => array()));
+check('Plesk detected, unsafe e-mail is dropped', $p['panel'] === 'plesk' && strpos($p['command'], 'rm') === false);
+$p = Audit::cronPlan(array('system_dir' => '/srv/shop/system/', 'php_bindir' => '/usr/bin', 'php_cli_exists' => true, 'email' => '', 'has' => array()));
+check('unknown host is generic', $p['panel'] === 'generic');
+$p = Audit::cronPlan(array('system_dir' => '/srv/shop/system/', 'php_bindir' => '/usr/bin', 'php_cli_exists' => true, 'email' => '', 'has' => array('directadmin' => true)));
+check('DirectAdmin detected from its folder', $p['panel'] === 'directadmin');
+$now = 1000000;
+check('no baseline warns', Audit::cronState(0, 0, 0, null, $now)['state'] === 'nobaseline');
+check('baseline without cron warns', Audit::cronState($now - 100, 0, 0, false, $now)['level'] === 'warn');
+check('listed cron waits', Audit::cronState($now - 100, 0, 0, true, $now)['state'] === 'waiting');
+check('recent run is ok', Audit::cronState($now - 9999, $now - 1800, 2, null, $now)['state'] === 'ok');
+check('old run is stale', Audit::cronState($now - 99999, $now - 4 * 3600, 0, null, $now)['state'] === 'stale');
+
 echo "\nResult: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

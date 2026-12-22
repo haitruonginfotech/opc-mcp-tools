@@ -1130,4 +1130,89 @@ class Audit {
 
 		return array($f, $admins, isset($now) ? $now : '', (string)$since);
 	}
+
+	/**
+	 * Guess the hosting panel from facts the controller collects, and build the cron instructions for it.
+	 * $env: system_dir, php_bindir, php_cli_exists (bool), email, has (cpanel|plesk|directadmin => bool)
+	 */
+	public static function cronPlan(array $env) {
+		$dir = str_replace('\\', '/', (string)$env['system_dir']);
+		$bindir = str_replace('\\', '/', (string)$env['php_bindir']);
+		$has = isset($env['has']) ? $env['has'] : array();
+		$script = rtrim($dir, '/') . '/library/opcmcp/monitor.php';
+
+		if (!empty($has['cpanel']) || strpos($bindir, '/opt/cpanel/') === 0 || strpos($bindir, '/opt/alt/') === 0) {
+			$panel = 'cpanel';
+		} elseif (preg_match('#^/home\d*/u\d{6,}/#', $dir)) {
+			$panel = 'hpanel';
+		} elseif (!empty($has['plesk']) || strpos($dir, '/var/www/vhosts/') === 0) {
+			$panel = 'plesk';
+		} elseif (!empty($has['directadmin'])) {
+			$panel = 'directadmin';
+		} elseif (preg_match('#^/home\d*/[^/]+/(public_html|www)/#', $dir)) {
+			$panel = 'cpanel';
+		} else {
+			$panel = 'generic';
+		}
+
+		$php = 'php';
+
+		if (!empty($env['php_cli_exists']) && $bindir !== '') {
+			$php = rtrim($bindir, '/') . '/php';
+		} elseif ($panel === 'cpanel') {
+			$php = '/usr/local/bin/php';
+		}
+
+		$mail = trim((string)$env['email']);
+		$mail = preg_match('/^[^\s@"\'`$;&|<>]+@[^\s@"\'`$;&|<>]+$/', $mail) ? ' --mail=' . $mail : '';
+		$base = $php . ' ' . $script;
+		$names = array('cpanel' => 'cPanel', 'hpanel' => 'Hostinger hPanel', 'plesk' => 'Plesk', 'directadmin' => 'DirectAdmin', 'generic' => 'a server with SSH');
+		$steps = array(
+			'cpanel'      => array('Open cPanel and go to <em>Advanced &rarr; Cron Jobs</em>.', 'Under <em>Add New Cron Job</em> choose <em>Once Per Hour</em> in Common Settings (it fills in 0 * * * *).', 'Paste the command below into <em>Command</em> and click <em>Add New Cron Job</em>.'),
+			'hpanel'      => array('Open hPanel and go to <em>Websites &rarr; Manage &rarr; Advanced &rarr; Cron Jobs</em>.', 'Choose <em>PHP</em> or <em>Custom</em>, set <em>Every hour</em> (0 * * * *).', 'Paste the command below and save.'),
+			'plesk'       => array('Open Plesk and go to <em>Websites &amp; Domains &rarr; Scheduled Tasks</em>.', 'Click <em>Add Task</em>, choose <em>Run a command</em>, and set the schedule to hourly (0 * * * *).', 'Paste the command below and click <em>OK</em>.'),
+			'directadmin' => array('Open DirectAdmin and go to <em>Advanced Features &rarr; Cronjobs</em>.', 'Set minute 0 and every hour, with the other fields as *.', 'Paste the command below and click <em>Create</em>.'),
+			'generic'     => array('Connect by SSH as the user that owns the site files.', 'Run <code>crontab -e</code> and add the line below at the end.', 'Save and exit.'),
+		);
+
+		return array(
+			'panel'    => $panel,
+			'name'     => $names[$panel],
+			'steps'    => $steps[$panel],
+			'php'      => $php,
+			'schedule' => '0 * * * *',
+			'baseline' => $base . ' baseline',
+			'command'  => $base . ' run' . $mail . ' --quiet',
+			'line'     => '0 * * * * ' . $base . ' run' . $mail . ' --quiet',
+			'has_mail' => $mail !== '',
+		);
+	}
+
+	/**
+	 * Decide whether the cron job looks alive. $baseline_time, $last_run: unix time or 0. $last_count: findings of the last run.
+	 * $listed: true when "crontab -l" shows the monitor, false when it does not, null when it could not be read.
+	 */
+	public static function cronState($baseline_time, $last_run, $last_count, $listed, $now) {
+		if (!$baseline_time) {
+			return array('state' => 'nobaseline', 'level' => 'warn', 'text' => 'No baseline yet. Run step 1 on a clean site, then add the cron job.');
+		}
+
+		if (!$last_run) {
+			if ($listed === true) {
+				return array('state' => 'waiting', 'level' => 'info', 'text' => 'The cron job is listed but has not run yet. Check again after the next full hour.');
+			}
+
+			return array('state' => 'nocron', 'level' => 'warn', 'text' => 'The baseline exists, but the cron job has never run. Nothing is watching your files. Add the cron job in step 2.');
+		}
+
+		$age = $now - $last_run;
+
+		if ($age > 3 * 3600) {
+			$hours = (int)floor($age / 3600);
+
+			return array('state' => 'stale', 'level' => 'warn', 'text' => 'The cron job last ran ' . ($hours >= 48 ? floor($hours / 24) . ' days' : $hours . ' hours') . ' ago, but it should run every hour. Check the cron job in your panel.');
+		}
+
+		return array('state' => 'ok', 'level' => 'ok', 'text' => 'The cron job is running. Last run ' . date('Y-m-d H:i', $last_run) . ', ' . (int)$last_count . ' finding' . ((int)$last_count === 1 ? '' : 's') . '.');
+	}
 }

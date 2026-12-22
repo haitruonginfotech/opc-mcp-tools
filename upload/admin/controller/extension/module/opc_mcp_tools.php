@@ -427,6 +427,52 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 		$this->response->setOutput($this->load->view($this->route, $data));
 	}
 
+	private function cronData($settings) {
+		$can = function ($dir) {
+			return @is_dir($dir);
+		};
+		$bindir = defined('PHP_BINDIR') ? PHP_BINDIR : '';
+		$email = trim((string)$settings['module_opc_mcp_tools_audit_email']);
+
+		if ($email === '') {
+			$email = trim((string)$this->config->get('config_email'));
+		}
+
+		$plan = \OpcMcp\Audit::cronPlan(array(
+			'system_dir'    => DIR_SYSTEM,
+			'php_bindir'    => $bindir,
+			'php_cli_exists' => $bindir !== '' && @is_file($bindir . '/php'),
+			'email'         => $email,
+			'has'           => array('cpanel' => $can('/usr/local/cpanel') || $can('/var/cpanel'), 'plesk' => $can('/usr/local/psa'), 'directadmin' => $can('/usr/local/directadmin')),
+		));
+
+		$dir = (defined('DIR_STORAGE') ? rtrim(DIR_STORAGE, '/\\') : rtrim(DIR_SYSTEM, '/\\') . '/storage') . '/opc_mcp_monitor';
+		$baseline = @filemtime($dir . '/baseline.json');
+		$last = array();
+
+		if (@is_file($dir . '/last_run.json')) {
+			$last = json_decode((string)@file_get_contents($dir . '/last_run.json'), true);
+			$last = is_array($last) ? $last : array();
+		}
+
+		$listed = null;
+		$off = array_map('trim', explode(',', (string)ini_get('disable_functions')));
+
+		if (DIRECTORY_SEPARATOR === '/' && function_exists('shell_exec') && !in_array('shell_exec', $off, true)) {
+			$out = @shell_exec('crontab -l 2>/dev/null');
+
+			if (is_string($out) && $out !== '') {
+				$listed = strpos($out, 'opcmcp/monitor.php') !== false;
+			}
+		}
+
+		return array(
+			'audit_cron'       => $plan,
+			'audit_cron_state' => \OpcMcp\Audit::cronState((int)$baseline, isset($last['time']) ? (int)strtotime($last['time']) : 0, isset($last['count']) ? $last['count'] : 0, $listed, time()),
+			'audit_cron_listed' => $listed,
+		);
+	}
+
 	private function auditData($token, $settings) {
 		$audit = new \OpcMcp\Audit($this->registry);
 		$get = $this->request->get;
@@ -453,6 +499,7 @@ class ControllerExtensionModuleOpcMcpTools extends Controller {
 		}
 
 		$data['audit_monitor'] = 'php ' . DIR_SYSTEM . 'library/opcmcp/monitor.php';
+		$data = array_merge($data, $this->cronData($settings));
 
 		if (!$ok || $tab === 'setup') {
 			return $data;

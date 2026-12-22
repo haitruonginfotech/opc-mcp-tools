@@ -387,6 +387,10 @@ Authorization: Bearer {{ k }}</pre></div><div class="om-block"><div class="om-bl
     </div>
     {% endif %}
 
+{% if audit_ok and audit_tab != 'setup' and (audit_events_on or audit_triggers_on) and audit_cron_state.level == 'warn' %}
+    <div class="om-note is-warn"><i class="fa fa-exclamation-triangle"></i><div><strong>The file monitor is not running.</strong> {{ audit_cron_state.text|e }} <a href="{{ audit_tabs[3].href }}">Open Setup</a>.</div></div>
+    {% endif %}
+
 {% if audit_ok and audit_tab == 'admin' %}
     <section class="om-card">
       <div class="om-head">
@@ -553,13 +557,20 @@ sha256 after:  {{ row.new_sha256|e }}</pre>
     </section>
 
     <section class="om-card">
-      <div class="om-head"><div><h2>File monitor (cron)</h2><p>Finds new or changed code files, shells in image folders and injected scripts. Runs from the command line only.</p></div></div>
+      <div class="om-head"><div><h2>File monitor (cron)</h2><p>Finds new or changed code files, shells in image folders and injected scripts. Runs from the command line only.</p></div><span class="om-tag is-{{ audit_cron_state.level == 'ok' ? 'ok' : (audit_cron_state.level == 'info' ? 'info' : 'warn') }}">{% if audit_cron_state.state == 'ok' %}Running{% elseif audit_cron_state.state == 'waiting' %}Waiting{% elseif audit_cron_state.state == 'stale' %}Stopped{% else %}Not set up{% endif %}</span></div>
       <div class="om-body">
-        <p>1. Once, on a clean site, remember the files as they are:</p>
-        <pre>{{ audit_monitor|e }} baseline</pre>
-        <p>2. Then let cron check every hour and e-mail only when something new appears:</p>
-        <pre>0 * * * * {{ audit_monitor|e }} run --mail=you@example.com --quiet</pre>
-        <p class="om-hint">Run <code>check</code> or <code>dbcheck</code> by hand to see a report. Add <code>--allow=cdn.example.com</code> for trusted script hosts. After a deployment or update, run <code>baseline</code> again. The baseline is kept in the storage folder, outside the web root. Over the web this file answers 404.</p>
+        <div class="om-note is-{{ audit_cron_state.level }}"><i class="fa {% if audit_cron_state.level == 'ok' %}fa-check-circle{% elseif audit_cron_state.level == 'info' %}fa-clock-o{% else %}fa-exclamation-triangle{% endif %}"></i><div>{{ audit_cron_state.text|e }}</div></div>
+        <p class="om-hint" style="margin:0 0 14px">Detected: <strong>{{ audit_cron.name|e }}</strong>. PHP command line: <code>{{ audit_cron.php|e }}</code>. This is a best guess from the server, so check it matches your hosting.</p>
+        <ol class="om-how">
+          <li><h3>Remember the files as they are</h3><p>Run this once, on a clean site, over SSH or in <em>Terminal</em> of your panel. Run it again after every deployment or update.</p><div class="om-block"><div class="om-block-bar"><span>Command</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>{{ audit_cron.baseline|e }}</pre></div></li>
+          <li><h3>Add the cron job on {{ audit_cron.name|e }}</h3><p>{% for st in audit_cron.steps %}{{ loop.index }}. {{ st|raw }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+            {% if audit_cron.panel != 'generic' %}<div class="om-block"><div class="om-block-bar"><span>Schedule</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>{{ audit_cron.schedule|e }}</pre></div>
+            <div class="om-block"><div class="om-block-bar"><span>Command</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>{{ audit_cron.command|e }}</pre></div>
+            {% else %}<div class="om-block"><div class="om-block-bar"><span>crontab line</span><button type="button" class="om-btn is-sm" data-om-copy><i class="fa fa-clone"></i> <span>Copy</span></button></div><pre>{{ audit_cron.line|e }}</pre></div>{% endif %}
+            {% if not audit_cron.has_mail %}<p class="om-hint">No alert e-mail is set. Fill in <em>Alert e-mail</em> below and reload this page, and the command will include <code>--mail=</code>.</p>{% else %}<p class="om-hint">It e-mails only when something new appears.</p>{% endif %}</li>
+          <li><h3>Check that it runs</h3><p>After the next full hour, reload this page. The label at the top changes to <strong>Running</strong>. You can also run <code>check</code> or <code>dbcheck</code> by hand to see a report.</p></li>
+        </ol>
+        <p class="om-hint">Add <code>--allow=cdn.example.com</code> for trusted script hosts. The baseline is kept in the storage folder, outside the web root. Over the web this file answers 404.</p>
       </div>
     </section>
 

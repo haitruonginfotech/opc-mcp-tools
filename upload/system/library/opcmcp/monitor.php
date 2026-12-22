@@ -306,6 +306,8 @@ $last = is_file($state . '/last.sig') ? trim(file_get_contents($state . '/last.s
 
 if ($o['cmd'] === 'run') {
 	file_put_contents($state . '/last.sig', $sig, LOCK_EX);
+	// heartbeat: the admin page reads this to tell whether cron is really running
+	file_put_contents($state . '/last_run.json', json_encode(array('time' => date('Y-m-d H:i:s'), 'count' => count($all), 'php' => PHP_VERSION, 'mail' => !empty($o['mail']) && $o['mail'] !== true)), LOCK_EX);
 
 	if ($all && $sig !== $last && !empty($o['mail']) && $o['mail'] !== true) {
 		@mail((string)$o['mail'], 'OPC MCP Tools monitor: ' . count($all) . ' findings on ' . (isset($c['HTTPS_SERVER']) ? parse_url($c['HTTPS_SERVER'], PHP_URL_HOST) : gethostname()), $report);
